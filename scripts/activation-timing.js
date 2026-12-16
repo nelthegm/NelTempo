@@ -38,6 +38,8 @@ function cloneTiming(timing) {
 export function createActivationTiming() {
   return {
     records: {},
+    /** Phase timing mode records — normalized in phase-timing.js. */
+    phases: [],
     summaryPosted: false,
   };
 }
@@ -60,6 +62,9 @@ export function normalizeActivationTiming(timing) {
     if (!id) continue;
     normalized.records[id] = normalizeActivationRecord(record);
   }
+  normalized.phases = Array.isArray(source.phases)
+    ? structuredClone(source.phases.filter(plainObject)).slice(-300)
+    : [];
   normalized.summaryPosted = Boolean(source.summaryPosted);
   return normalized;
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Side bar: Enemy is now red and Rearguard purple.
+- Double-click a portrait (side bar or carousel) to move the camera to its token; a GM on another scene is taken to the token's scene.
+- Replaces the Off / Prompt / Automatic auto-advance dropdown with an **Auto-Advance Phases** checkbox. It advances when every turn in the phase is done and also skips phases with nobody in them (e.g. an empty Vanguard), chaining up to the next round's Initiative. Worlds set to Automatic are migrated to checked; Prompt mode is retired.
+- Adds **Activation Timing Mode**: Individual (existing behaviour) or Whole Phase. Whole Phase times each phase from open until its last turn ends, records who took part, and posts a summary at End Combat: fastest and slowest party phase with participants, per-player time in active phases, party total, and Enemy phase total and average.
 - Adds an **Initiative Layout** world setting with a new **Side Bar** layout: a vertical column of cutaway portraits split into Vanguard, Enemy, and Rearguard sections.
 - During Initiative the staging panel stays, and rolled players are sorted into the side bar; from Vanguard on only the side bar is shown.
 - Portraits in the acting phase slide halfway out, the claimed combatant slides further with a gold frame, and ended turns tuck back and dim; positions animate between updates.

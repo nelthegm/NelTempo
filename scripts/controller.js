@@ -1,4 +1,4 @@
-import { AUTO_ADVANCE, MODULE_ID, MODULE_TITLE, REQUESTS, SETTINGS, SOCKET_NAME, TURN_LIFECYCLE_AUTOMATION, PHASE_LIFECYCLE_SUMMARY } from "./constants.js";
+import { AUTO_ADVANCE, MODULE_ID, TIMING_MODES, MODULE_TITLE, REQUESTS, SETTINGS, SOCKET_NAME, TURN_LIFECYCLE_AUTOMATION, PHASE_LIFECYCLE_SUMMARY } from "./constants.js";
 import {
   buildCountdownFromPrompt,
   rebuildCountdown,
@@ -121,6 +121,7 @@ import {
   stopActivationTiming,
   stopAllActivationTiming,
 } from "./activation-timing.js";
+import { phaseTimingSummaryHTML, reconcilePhaseTiming, stopAllPhaseTiming } from "./phase-timing.js";
 import {
   activePlayerOwners,
   clearNativeTurn,
@@ -182,8 +183,38 @@ function defaultEnemyDC(combat) {
   return modifiers.length ? 10 + Math.max(...modifiers) : 10;
 }
 
-async function persistState(combat, state, reason) {
-  const result = await saveState(combat, state, { reason });
+/**
+ * Phase timing mode: keep `activationTiming.phases` in step with the lifecycle.
+ * The persisted phase records are the base (callers may hold a stale copy), so
+ * this hook is the single owner of that array on every write.
+ */
+function applyPhaseTiming(combat, state, now = Date.now()) {
+  if (!state || typeof state !== "object") return state;
+  const enabled = isActivationTrackingEnabled() && activationTimingMode() === TIMING_MODES.PHASE;
+  const base = getState(combat)?.activationTiming?.phases ?? state.activationTiming?.phases ?? [];
+  // Nothing recorded and not timing phases: leave the write untouched.
+  if (!enabled && base.length === 0) return state;
+  const lifecycle = state.lifecycle;
+  let current = null;
+  if (state.enabled !== false && isLifecyclePhase(state.phase) && lifecycle?.phaseInstanceId) {
+    const ids = combatantIdList(combat);
+    const open = lifecycle.status === LIFECYCLE_STATUS.OPEN || lifecycle.status === LIFECYCLE_STATUS.COMPLETE;
+    const actionable = lifecycle.status === LIFECYCLE_STATUS.OPEN && !phaseAdvanceReady(lifecycle, { combatantIds: ids });
+    const participants = (lifecycle.roster ?? [])
+      .map((id) => getCombatant(combat, id))
+      .filter(Boolean)
+      .map((combatant) => ({ id: combatant.id, label: safeActivationLabel(combatant), side: combatantSide(combatant) }));
+    current = { id: lifecycle.phaseInstanceId, phase: state.phase, round: state.round, open, actionable, participants };
+  }
+  const result = reconcilePhaseTiming(base, { current, enabled, now });
+  const next = structuredClone(state);
+  next.activationTiming = { ...(next.activationTiming ?? {}), phases: result.records };
+  return next;
+}
+
+async function persistState(combat, state, reason, { phaseTiming = true } = {}) {
+  const toSave = phaseTiming ? applyPhaseTiming(combat, state) : state;
+  const result = await saveState(combat, toSave, { reason });
   if (!result.ok) {
     throw result.error ?? new Error(result.reason ?? "Failed to save Dynamic Initiative state.");
   }
@@ -337,6 +368,16 @@ function allowAdvanceWithoutProcessing() {
   }
 }
 
+export function activationTimingMode() {
+  try {
+    return game.settings.get(MODULE_ID, SETTINGS.TIMING_MODE) === TIMING_MODES.PHASE
+      ? TIMING_MODES.PHASE
+      : TIMING_MODES.INDIVIDUAL;
+  } catch (_error) {
+    return TIMING_MODES.INDIVIDUAL;
+  }
+}
+
 export function isActivationTrackingEnabled() {
   try {
     return game.settings.get(MODULE_ID, SETTINGS.TRACK_ACTIVATION_TIME) !== false;
@@ -355,7 +396,8 @@ function beginActivationObservation(state, combatant, now = Date.now()) {
   const result = startActivationTiming(next.activationTiming, combatant?.id, {
     now,
     label: safeActivationLabel(combatant),
-    enabled: isActivationTrackingEnabled(),
+    // Phase mode times whole phases instead of individual activations.
+    enabled: isActivationTrackingEnabled() && activationTimingMode() === TIMING_MODES.INDIVIDUAL,
   });
   next.activationTiming = result.timing;
   return next;
@@ -1228,7 +1270,7 @@ async function changePhase(combat, state, payload) {
     combatants: combatantIdList(combat).length,
   });
 
-  await transitionToPhase(combat, state, target, { force: Boolean(payload.force) });
+  await transitionAndAutoAdvance(combat, state, target, { force: Boolean(payload.force) });
 }
 
 function canClaimInPhase(combatant, state) {
@@ -1489,13 +1531,13 @@ async function endRemainingTurns(combat, state, requestUser) {
 async function forceAdvance(combat, state, requestUser) {
   if (!requestUser.isGM) throw new Error(localize("NDI.Error.GmOnly"));
   const target = nextPhaseValue(state.phase);
-  await transitionToPhase(combat, state, target, { force: true });
+  await transitionAndAutoAdvance(combat, state, target, { force: true });
 }
 
 async function processEndRemainingAndAdvance(combat, state, requestUser) {
   if (!requestUser.isGM) throw new Error(localize("NDI.Error.GmOnly"));
   const target = nextPhaseValue(state.phase);
-  await transitionToPhase(combat, state, target, { processRemaining: true });
+  await transitionAndAutoAdvance(combat, state, target, { processRemaining: true });
 }
 
 async function acknowledgeLifecycleMigration(combat, state, requestUser) {
@@ -1512,17 +1554,36 @@ function nextPhaseValue(phase) {
   return order[(index + 1) % order.length];
 }
 
-async function maybeAutoAdvance(combat, state) {
-  if (!isPrimaryGM()) return;
-  if (state.lifecycle?.status !== LIFECYCLE_STATUS.COMPLETE) return;
-
-  let mode = AUTO_ADVANCE.OFF;
+function autoAdvanceMode() {
   try {
-    mode = game.settings.get(MODULE_ID, SETTINGS.AUTO_ADVANCE_PHASE);
+    return game.settings.get(MODULE_ID, SETTINGS.AUTO_ADVANCE_PHASES) === true
+      ? AUTO_ADVANCE.AUTOMATIC
+      : AUTO_ADVANCE.OFF;
   } catch (_error) {
-    mode = AUTO_ADVANCE.OFF;
+    return AUTO_ADVANCE.OFF;
   }
+}
 
+/**
+ * A lifecycle phase may auto-advance when every roster turn is resolved
+ * (status Complete) or when it is open with nobody left to act — including
+ * a phase that opened with an empty roster.
+ */
+export function phaseReadyForAutoAdvance(lifecycle, combatantIds = null) {
+  if (!lifecycle) return false;
+  if (lifecycle.status === LIFECYCLE_STATUS.COMPLETE) return true;
+  if (lifecycle.status !== LIFECYCLE_STATUS.OPEN) return false;
+  return phaseAdvanceReady(lifecycle, { combatantIds });
+}
+
+const MAX_CHAINED_AUTO_ADVANCES = 4;
+
+async function maybeAutoAdvance(combat, state, depth = 0) {
+  if (!isPrimaryGM()) return;
+  if (!isLifecyclePhase(state?.phase)) return;
+  if (!phaseReadyForAutoAdvance(state.lifecycle, combatantIdList(combat))) return;
+
+  const mode = autoAdvanceMode();
   if (mode === AUTO_ADVANCE.OFF) return;
 
   const key = `${combat.id}:${state.lifecycle.phaseInstanceId}`;
@@ -1551,10 +1612,20 @@ async function maybeAutoAdvance(combat, state) {
   if (mode === AUTO_ADVANCE.AUTOMATIC) {
     // Queued mutation — not a timing heuristic.
     const live = getState(combat);
-    if (!live?.enabled || live.lifecycle?.status !== LIFECYCLE_STATUS.COMPLETE) return;
+    if (!live?.enabled || live.lifecycle?.phaseInstanceId !== state.lifecycle.phaseInstanceId) return;
+    if (!phaseReadyForAutoAdvance(live.lifecycle, combatantIdList(combat))) return;
     if (phaseTransitionLocks.has(combat.id)) return;
     await transitionToPhase(combat, live, nextPhaseValue(live.phase), { force: false });
+    // The phase just entered may have nobody in it; keep going (bounded).
+    if (depth < MAX_CHAINED_AUTO_ADVANCES) await maybeAutoAdvance(combat, getState(combat), depth + 1);
   }
+}
+
+/** After any manual transition, skip straight past an empty phase when auto-advance is on. */
+async function transitionAndAutoAdvance(combat, state, targetPhase, options = {}) {
+  const next = await transitionToPhase(combat, state, targetPhase, options);
+  await maybeAutoAdvance(combat, getState(combat) ?? next);
+  return next;
 }
 
 async function retryFailedStart(combat, state) {
@@ -1877,6 +1948,9 @@ async function endDynamicCombat(combat, state) {
   try {
     const finalized = finishAllActivationObservations(timingState);
     timingState = refreshActivationSummaryLabels(finalized.state, combat);
+    const phasesStopped = stopAllPhaseTiming(timingState.activationTiming?.phases ?? []);
+    timingState.activationTiming = { ...timingState.activationTiming, phases: phasesStopped.records };
+    const phaseMode = activationTimingMode() === TIMING_MODES.PHASE;
     const shouldPostTiming =
       isActivationTrackingEnabled() && !timingState.activationTiming?.summaryPosted;
 
@@ -1885,17 +1959,21 @@ async function endDynamicCombat(combat, state) {
       timingState.activationTiming = marked.timing;
       // Persist the exactly-once claim before public emission so multiple GM
       // clients or a repeated End request cannot duplicate the timing card.
-      await persistState(combat, timingState, "combat-timing-summary-claimed");
+      await persistState(combat, timingState, "combat-timing-summary-claimed", { phaseTiming: false });
       try {
-        await publicChat(activationTimingSummaryHTML(timingState.activationTiming));
+        await publicChat(
+          phaseMode
+            ? phaseTimingSummaryHTML(timingState.activationTiming.phases)
+            : activationTimingSummaryHTML(timingState.activationTiming),
+        );
       } catch (error) {
         console.error(`${MODULE_ID} | combat timing summary failed`, {
           combatId: shortId(combat.id),
           reason: error?.message ?? "summary-failed",
         });
       }
-    } else if (finalized.changed) {
-      await persistState(combat, timingState, "combat-timing-finalized");
+    } else if (finalized.changed || phasesStopped.changed) {
+      await persistState(combat, timingState, "combat-timing-finalized", { phaseTiming: false });
     }
   } catch (error) {
     console.error(`${MODULE_ID} | combat end timing cleanup failed`, {

@@ -1,4 +1,4 @@
-import { AUTO_ADVANCE, DOCK_LAYOUTS, MODULE_ID, MODULE_TITLE, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS, SOCKET_NAME } from "./constants.js";
+import { AUTO_ADVANCE, DOCK_LAYOUTS, TIMING_MODES, MODULE_ID, MODULE_TITLE, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS, SOCKET_NAME } from "./constants.js";
 import {
   handleActivationTrackingSettingChanged,
   reconcileActivationTimingAfterCombatantDeletion,
@@ -128,11 +128,23 @@ function registerSettings() {
     restricted: true,
   });
 
+  game.settings.register(MODULE_ID, SETTINGS.AUTO_ADVANCE_PHASES, {
+    name: "NDI.Setting.AutoAdvancePhases.Name",
+    hint: "NDI.Setting.AutoAdvancePhases.Hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false,
+    restricted: true,
+  });
+
+  // Legacy Off / Prompt / Automatic dropdown, replaced by the checkbox above.
+  // Kept registered (hidden) so a world that chose Automatic can be migrated.
   game.settings.register(MODULE_ID, SETTINGS.AUTO_ADVANCE_PHASE, {
     name: "NDI.Setting.AutoAdvancePhase.Name",
     hint: "NDI.Setting.AutoAdvancePhase.Hint",
     scope: "world",
-    config: true,
+    config: false,
     type: String,
     choices: {
       [AUTO_ADVANCE.OFF]: "NDI.Setting.AutoAdvancePhase.Off",
@@ -168,6 +180,21 @@ function registerSettings() {
       renderDock();
       void handleActivationTrackingSettingChanged(enabled);
     },
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.TIMING_MODE, {
+    name: "NDI.Setting.TimingMode.Name",
+    hint: "NDI.Setting.TimingMode.Hint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      [TIMING_MODES.INDIVIDUAL]: "NDI.Setting.TimingMode.Individual",
+      [TIMING_MODES.PHASE]: "NDI.Setting.TimingMode.Phase",
+    },
+    default: TIMING_MODES.INDIVIDUAL,
+    restricted: true,
+    onChange: renderDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.SHOW_ACTIVATION_TIMER, {
@@ -326,6 +353,13 @@ Hooks.once("ready", () => {
   if (game.system.id !== "pf2e") {
     ui.notifications.error("NelTempo requires the Pathfinder Second Edition system.");
     return;
+  }
+
+  // One-shot: worlds that used the old "Automatic" dropdown keep auto-advance on.
+  if (game.user.isGM && game.settings.get(MODULE_ID, SETTINGS.AUTO_ADVANCE_PHASE) === AUTO_ADVANCE.AUTOMATIC) {
+    void game.settings.set(MODULE_ID, SETTINGS.AUTO_ADVANCE_PHASES, true)
+      .then(() => game.settings.set(MODULE_ID, SETTINGS.AUTO_ADVANCE_PHASE, AUTO_ADVANCE.OFF))
+      .catch(() => {});
   }
 
   void migrateLegacyInterfaceScale().then((result) => {

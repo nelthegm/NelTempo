@@ -1,4 +1,5 @@
-import { DOCK_LAYOUTS, MODULE_ID, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS } from "./constants.js";
+import { DOCK_LAYOUTS, MODULE_ID, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS, TIMING_MODES } from "./constants.js";
+import { findPhaseRecord, phaseDurationMs } from "./phase-timing.js";
 import { chooseNelTempoAction, confirmNelTempoAction } from "./confirmation.js";
 import { getCombatantControlsProjection, getPlacementEditorProjection, requestAction } from "./controller.js";
 import { formatCountdownDisplay, sanitizeCountdown } from "./countdown.js";
@@ -19,7 +20,7 @@ import {
 } from "./lifecycle.js";
 import { shouldGuardIncompletePhase } from "./controller.js";
 import { PLACEMENT_MODES, PLACEMENTS, placementForCurrentRound, queuedCorrectionFor } from "./placement-editor.js";
-import { activateCombatantPortrait } from "./portrait-activation.js";
+import { activateCombatantPortrait, panToCombatant } from "./portrait-activation.js";
 import {
   currentPhaseBarScalePercent,
   currentPortraitScalePercent,
@@ -79,6 +80,25 @@ function activationTimerPresentationEnabled() {
   } catch (_error) {
     return true;
   }
+}
+
+function phaseTimingModeActive() {
+  try {
+    return game.settings.get(MODULE_ID, SETTINGS.TIMING_MODE) === TIMING_MODES.PHASE;
+  } catch (_error) {
+    return false;
+  }
+}
+
+/** Phase timing mode: the current phase's stopwatch (ticks while the phase is running). */
+function phaseTimerHTML(state) {
+  if (!activationTimerPresentationEnabled() || !phaseTimingModeActive()) return "";
+  const record = findPhaseRecord(state.activationTiming?.phases, state.lifecycle?.phaseInstanceId);
+  if (!record) return "";
+  const duration = phaseDurationMs(record);
+  const running = record.activeSince != null && Number.isFinite(Number(record.activeSince));
+  const since = running ? ` data-active-since="${Number(record.activeSince)}"` : "";
+  return `<span class="ndi-activation-timer ndi-phase-timer${running ? "" : " is-stopped"}" role="timer" aria-live="off" aria-label="${escapeHTML(formatActivationDurationAria(duration))}" data-total-ms="${Number(record.totalMs) || 0}"${since}>${escapeHTML(formatActivationDuration(duration))}</span>`;
 }
 
 export function stopActivationTimerTicker() {
@@ -725,6 +745,7 @@ function bottomBarHTML(combat, state) {
     return `<footer class="ndi-bottom-bar ndi-drag-handle is-compact" data-phase-layout="compact" style="--ndi-phase-bar-scale:${phaseScale}" title="Drag to move; double-click to reset">
       <div class="ndi-compact-status" title="${escapeHTML(`${t("NDI.Phase." + (state.phase === PHASES.INITIATIVE ? "Initiative" : state.phase === PHASES.VANGUARD ? "Vanguard" : state.phase === PHASES.ENEMY ? "Enemy" : "Rearguard"))}`)}">
         <span class="ndi-round-phase">R${state.round} · ${phaseLabel(state.phase)}${progressBit}${dc}</span>
+        ${phaseTimerHTML(state)}
         ${countdownPillHTML(state)}
       </div>
       ${playerControls}
@@ -735,6 +756,7 @@ function bottomBarHTML(combat, state) {
   return `<footer class="ndi-bottom-bar ndi-drag-handle is-full" data-phase-layout="full" style="--ndi-phase-bar-scale:${phaseScale}" title="Drag to move; double-click to reset">
     <div class="ndi-status-row">
       <div class="ndi-round-phase">Round ${state.round} · ${phaseLabel(state.phase)} Phase${dc}</div>
+      ${phaseTimerHTML(state)}
       ${countdownPillHTML(state)}
     </div>
     ${phaseProgressHTML(combat, state)}
@@ -1436,6 +1458,16 @@ function bindDockEvents(root, combat, state) {
     setPortraitTokenHover(portrait.dataset.combatantId, false);
   });
 
+  // Double-click a portrait to bring the camera to its token.
+  root.addEventListener("dblclick", (event) => {
+    if (event.target.closest("button:not(.ndi-portrait-main):not(.ndi-side-card-main), input, select")) return;
+    const portrait = event.target.closest(PORTRAIT_CARD_SELECTOR);
+    if (!portrait) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void panToCombatant(combat, portrait.dataset.combatantId);
+  });
+
   root.addEventListener("contextmenu", (event) => {
     const portrait = event.target.closest(PORTRAIT_CARD_SELECTOR);
     if (!portrait) return;
@@ -1945,7 +1977,7 @@ function sidebarSectionHTML({ lane, icon, key }, combatants, combat, state, prev
   let progress = "";
   if (acting && state.lifecycle) {
     const p = lifecycleProgress(state.lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) });
-    progress = `<span class="ndi-side-progress">${p.ended}/${p.total}</span>`;
+    progress = `<span class="ndi-side-progress">${p.ended}/${p.total}</span>${phaseTimerHTML(state)}`;
   }
   const cards = combatants.length
     ? combatants.map((combatant) => sidebarCardHTML(combatant, lane, state, previousSlides)).join("")

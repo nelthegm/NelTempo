@@ -96,6 +96,14 @@ Set **Initiative Layout** to **Side Bar** to replace the horizontal carousel wit
 - Hover a portrait for its icon actions (End Turn, Delay, Reopen, GM placement edit). The acting combatant's actions stay visible.
 - The footer has the round counter, countdown, and icon-only buttons: End Turn and Delay for the acting combatant, Next Phase, Undo, and a menu with the remaining GM tools.
 - Drag the grip above the column to move it; double-click the grip to reset.
+- Double-click any portrait to move the camera to that token (a GM viewing another scene is taken to the token's scene).
+- Section colours: Vanguard green, Enemy red, Rearguard purple.
+
+### Whole Phase timing
+
+With **Activation Timing Mode** set to **Whole phase**, each Vanguard, Enemy and Rearguard phase gets one stopwatch. It starts when the phase opens, stops when every turn in it is done (or the phase is left), and resumes if a turn is reopened. Empty phases are not timed. The running time shows in the acting section header of the side bar (and in the carousel phase bar).
+
+At End Combat the chat card shows the fastest and slowest party phase (Vanguard/Rearguard) with who was in each, each player's total time in the party phases they took part in, the party total, and the Enemy phase total and average.
 
 ## Player workflow
 
@@ -159,9 +167,10 @@ Condition detection uses structured PF2e slugs only (`grabbed`, `restrained`, `c
 | Phase Lifecycle Summary | Client | GM Only | Optional phase-start summary chat |
 | Guard Incomplete Phase | World | true | Dialog before advancing unfinished phases |
 | Allow GM Advance Without Processing | World | true | Show emergency skip option |
-| Advance Completed Phases Automatically | World | Off | Off / Prompt GM / Automatic when all turns end |
+| Auto-Advance Phases | World | Off | Checkbox: advance when every turn in the phase is done, or immediately when the phase has nobody in it. Replaces the old Off / Prompt / Automatic dropdown (worlds on Automatic are migrated to checked). |
 | Enforce Condition Timing | World | true | Grabbed/Restrained delay block and Confused priority gate |
 | Track Combat Activation Time | World | true | Observational activation timing and end-of-combat summary; never controls lifecycle |
+| Activation Timing Mode | World | Individual | Individual activations, or Whole Phase: one stopwatch per phase with a phase-based end-of-combat summary |
 | Show Live Activation Timer | Client | true | Show the locally ticking timer beneath the active portrait |
 | NelTempo Debug Logging | Client | false | Concise state diagnostics in the browser console |
 

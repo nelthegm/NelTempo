@@ -38,6 +38,7 @@ const INCLUDE = [
   "scripts/source-linked-timing.js",
   "scripts/source-linked-timing-service.js",
   "scripts/activation-timing.js",
+  "scripts/phase-timing.js",
   "scripts/shields.js",
   "scripts/state.js",
   "scripts/timing.js",

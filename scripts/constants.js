@@ -12,6 +12,10 @@ export const SETTINGS = Object.freeze({
   DEBUG: "debugLogging",
   /** off | prompt | automatic — advance when all roster turns end */
   AUTO_ADVANCE_PHASE: "autoAdvancePhase",
+  /** World checkbox: advance when every turn in the phase is done, or the phase has nobody in it. */
+  AUTO_ADVANCE_PHASES: "autoAdvancePhases",
+  /** World: individual (per activation) | phase (one stopwatch per phase). */
+  TIMING_MODE: "activationTimingMode",
   /** Enforce Grabbed/Restrained/Confused timing restrictions */
   ENFORCE_CONDITION_TIMING: "enforceConditionTiming",
   /** World: observe real-world time spent in canonical NelTempo activations. */
@@ -58,6 +62,11 @@ export const DOCK_LAYOUTS = Object.freeze({
 
 /** Minimum CSS-pixel hit target for important portrait / bar controls. */
 export const MIN_CONTROL_HIT_PX = 32;
+
+export const TIMING_MODES = Object.freeze({
+  INDIVIDUAL: "individual",
+  PHASE: "phase",
+});
 
 export const AUTO_ADVANCE = Object.freeze({
   OFF: "off",

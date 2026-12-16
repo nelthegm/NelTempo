@@ -32,6 +32,7 @@ for (const file of [
   "scripts/source-linked-timing.js",
   "scripts/source-linked-timing-service.js",
   "scripts/activation-timing.js",
+  "scripts/phase-timing.js",
 ]) {
   execFileSync(process.execPath, ["--check", join(root, file)], { stdio: "pipe" });
 }

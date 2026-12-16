@@ -1338,13 +1338,13 @@ button.ndi-countdown-pill {
 }
 
 .ndi-side-section.is-enemy-section {
-  --lane: #a066e8;
-  --lane-soft: rgba(160, 102, 232, 0.5);
+  --lane: #d2555f;
+  --lane-soft: rgba(210, 85, 95, 0.5);
 }
 
 .ndi-side-section.is-rearguard-section {
-  --lane: #d2555f;
-  --lane-soft: rgba(210, 85, 95, 0.5);
+  --lane: #a066e8;
+  --lane-soft: rgba(160, 102, 232, 0.5);
 }
 
 .ndi-side-header {
@@ -1928,4 +1928,24 @@ button.ndi-countdown-pill {
 .ndi-side-icon.is-danger {
   border-color: var(--ndi-red, #ba3b42);
   background: rgba(94, 24, 30, 0.92);
+}
+
+/* Phase timing mode stopwatch */
+.ndi-phase-timer {
+  margin-left: 6px;
+  align-self: center;
+}
+
+.ndi-phase-timer.is-stopped {
+  opacity: 0.65;
+}
+
+.ndi-side-header .ndi-phase-timer {
+  font-size: 0.6rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.ndi-combat-timing-summary th {
+  white-space: nowrap;
 }

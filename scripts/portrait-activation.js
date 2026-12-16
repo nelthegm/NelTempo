@@ -349,3 +349,40 @@ export async function activateCombatantPortrait(combat, combatantId, options = {
     error: null,
   };
 }
+
+/**
+ * Double-click navigation: move the camera to a combatant's token.
+ * Does not change token control or claim anything. A GM is taken to the
+ * token's scene first when it is not the scene being viewed.
+ */
+export async function panToCombatant(combat, combatantId) {
+  const id = combatantId == null ? null : String(combatantId);
+  const combatant = id ? combat?.combatants?.get?.(id) : null;
+  const identity = resolveCombatantTokenIdentity(combatant);
+  if (!identity) {
+    notifyWarn("NDI.Portrait.TokenMissing");
+    return false;
+  }
+  let canvasRef = globalThis.canvas;
+  if (!canvasRef?.ready || String(canvasRef.scene?.id) !== identity.sceneId) {
+    const scene = globalThis.game?.scenes?.get?.(identity.sceneId);
+    if (!globalThis.game?.user?.isGM || !scene) {
+      notifyWarn("NDI.Portrait.OffScene");
+      return false;
+    }
+    await scene.view();
+    canvasRef = globalThis.canvas;
+  }
+  const token = canvasRef?.tokens?.get?.(identity.tokenId) ?? null;
+  if (!token || token.destroyed || (!globalThis.game?.user?.isGM && !token.visible)) {
+    notifyWarn("NDI.Portrait.TokenMissing");
+    return false;
+  }
+  const center = token.center ?? { x: token.x, y: token.y };
+  try {
+    await canvasRef.animatePan({ x: center.x, y: center.y, duration: 350 });
+    return true;
+  } catch (_error) {
+    return false;
+  }
+}
