@@ -16,7 +16,14 @@ At the end of Rearguard, the GM changes to Initiative. The round advances, globa
 **Current development version:** 0.6.0 RC4
 **Current stable version:** 0.5.0
 **Module ID:** `nel-dynamic-initiative` (permanent: kept through 1.0 and beyond so saved combats, world settings, keybindings and macros keep working; the product name is NelTempo)
-**Compatibility:** Foundry VTT V14 (verified 14.365), PF2e 8.4.0, Forge VTT hosting
+**Compatibility:** Foundry VTT V14 (verified 14.371), PF2e 8.1.2+ (verified 8.7.2), Forge VTT hosting. See [Support policy](#support-policy).
+
+## Support policy
+
+- **Foundry VTT:** V14 only. The manifest's maximum is `14`, so Foundry will not load NelTempo on a newer major version until it has been tested there. V15 support will be added in a release that is verified against a V15 build; older majors (V13 and earlier) are not supported.
+- **PF2e system:** 8.1.2 minimum, verified on 8.7.2. Newer 8.x releases are expected to work; the verified version is raised after each playtest against a new PF2e release. PF2e 9.x is untested.
+- **Module ID:** `nel-dynamic-initiative` is permanent, so upgrades never orphan saved combats, settings or macros.
+- **Reporting:** include the Foundry build, PF2e version and NelTempo version from the module list when filing an issue.
 
 ## Installation
 
@@ -85,6 +92,8 @@ NelTempo 0.5.0 hardens compatibility with PF2e's native turn-timing mechanics. F
 - The dock uses Actor portrait art rather than token artwork whenever an Actor portrait is available.
 - During Initiative, Vanguard results move into the green left zone, unrolled characters remain centered, and Rearguard results move into the red right zone.
 - Round, phase, Enemy DC, and GM controls are displayed in the compact bottom bar.
+- The dock centres over the map area between the scene controls and Foundry's sidebar and never runs underneath the sidebar; it refits when the window is resized or the sidebar is collapsed. Vanguard and Rearguard take only the width their cards need, so Awaiting Roll keeps its room.
+- Small screens: everything fits down to Foundry's own minimum of 1024×768. Below 860 px wide the three zones stack, with empty zones reduced to a single line.
 
 ### Side bar layout
 
@@ -169,6 +178,7 @@ Condition detection uses structured PF2e slugs only (`grabbed`, `restrained`, `c
 | Phase Bar Scale | Client | 100% | Scale of the phase/status bar only (60–100%) |
 | Phase Bar Layout | Client | Auto | Auto / Compact / Full; Auto chooses Compact when space or scale is constrained |
 | Initiative Layout | World | Carousel | Carousel (horizontal dock) / Side Bar (vertical cutaway portraits, Vanguard / Enemy / Rearguard) |
+| Initiative Layout (This Device) | Client | Use the GM's default | Lets each player or screen pick Carousel or Side Bar for themselves |
 | Top Offset | Client | 8 | Default distance from the top of the window |
 | Maximum Dock Width | Client | 62 | Max width as a percentage of the browser |
 | Automatically Open Initiative Prompts | Client | true | Auto-open skill prompts when the GM prompts |
@@ -240,7 +250,34 @@ npm run pack
 - State machine: `scripts/state.js`
 - Persistence: `scripts/utils.js` (`saveState`, `safeCombatUpdate`)
 - GM/player requests: `scripts/controller.js`
-- Portrait dock UI: `scripts/ui.js`
+- Portrait dock UI: `scripts/ui.js` (entry point and event wiring), with
+  `ui-shared.js` (helpers used by every view), `ui-carousel.js`, `ui-sidebar.js`,
+  `ui-dialogs.js` (GM dialogs) and `ui-prompt.js` (initiative prompt). Views
+  import only from `ui-shared.js`; `main.js` imports only from `ui.js`.
+
+### End-to-end test
+
+```bash
+npm run test:e2e
+```
+
+Drives a real Foundry server with a GM and a player client (headless Chrome or
+Edge over the DevTools protocol, no extra dependencies) through one full round
+in the Side Bar layout:
+
+- the player rolls through the prompt and PF2e's dialog
+- claim, Delay, GM Undo and End Turn
+- auto-advance through Enemy and Rearguard to round 2
+- the player never sees hidden or unrevealed enemies
+- both layouts fit at 1024×768 and 1280×800
+- End Combat closes the player's UI and posts the timing summary
+- no NelTempo errors on either client
+
+It runs in a throwaway data folder under your temp directory with its own copy
+of the PF2e system and a fresh world, on port 30001, so your worlds and a
+running Foundry are never touched. Screenshots go to `tests/e2e/artifacts/`.
+Settings: `FOUNDRY_MAIN`, `FOUNDRY_DATA`, `E2E_PORT`, `E2E_BROWSER`,
+`E2E_HEADFUL=1` (watch it) and `E2E_KEEP=1` (keep the sandbox).
 
 ## Package creation
 

@@ -43,6 +43,7 @@ import {
   timingBadgeFor,
   upsertCombatantConditions,
 } from "../scripts/timing.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const moduleJson = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
@@ -494,7 +495,7 @@ assert.equal(/z-index:\s*110\b/.test(cssSrc), false);
 assert.equal(/z-index:\s*109\b/.test(cssSrc), false);
 assert.equal(/z-index:\s*10000\b/.test(cssSrc), false);
 
-const uiSrc = readFileSync(join(root, "scripts/ui.js"), "utf8");
+const uiSrc = readUiSource(root);
 assert.ok(uiSrc.includes("isPortraitOverlayBadge"));
 assert.ok(uiSrc.includes("CannotDelayGrabbed"));
 assert.ok(uiSrc.includes("CannotDelayRestrained"));

@@ -36,6 +36,7 @@ import {
   normalizeState,
   submitResult,
 } from "../scripts/state.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -185,7 +186,7 @@ for (const request of [
   REQUESTS.MARK_LIFECYCLE_REVIEW,
 ]) assert.ok(request);
 
-const uiSource = readFileSync(join(root, "scripts/ui.js"), "utf8");
+const uiSource = readUiSource(root);
 assert.match(uiSource, /openCombatantControls/);
 assert.match(uiSource, /openLifecycleInspector/);
 assert.match(uiSource, /ReopenWarning/);

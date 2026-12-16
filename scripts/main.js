@@ -296,6 +296,21 @@ function registerSettings() {
     default: DOCK_LAYOUTS.CAROUSEL,
     onChange: remountDock,
   });
+
+  game.settings.register(MODULE_ID, SETTINGS.DOCK_LAYOUT_CLIENT, {
+    name: "NDI.Setting.DockLayoutClient.Name",
+    hint: "NDI.Setting.DockLayoutClient.Hint",
+    scope: "client",
+    config: true,
+    type: String,
+    choices: {
+      world: "NDI.Setting.DockLayoutClient.World",
+      [DOCK_LAYOUTS.CAROUSEL]: "NDI.Setting.DockLayout.Carousel",
+      [DOCK_LAYOUTS.SIDEBAR]: "NDI.Setting.DockLayout.Sidebar",
+    },
+    default: "world",
+    onChange: remountDock,
+  });
 }
 
 function registerKeybindings() {

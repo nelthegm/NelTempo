@@ -15,6 +15,7 @@ import {
   migrateLegacyInterfaceScale,
   resolvePhaseBarLayout,
 } from "../scripts/presentation.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const moduleJson = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
@@ -86,7 +87,7 @@ assert.match(mainSrc, /endCurrentTurn/);
 assert.match(mainSrc, /migrateLegacyInterfaceScale/);
 assert.match(mainSrc, /scope:\s*"client"/);
 
-const uiSrc = readFileSync(join(root, "scripts/ui.js"), "utf8");
+const uiSrc = readUiSource(root);
 assert.match(uiSrc, /contextmenu/);
 assert.match(uiSrc, /openPlacementEditor/);
 assert.match(uiSrc, /toggle-overflow/);

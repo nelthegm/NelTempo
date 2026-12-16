@@ -11,6 +11,7 @@ import {
   resolveCombatantTokenIdentity,
   userCanControlToken,
 } from "../scripts/portrait-activation.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -53,7 +54,7 @@ const constantsSrc = readFileSync(join(root, "scripts/constants.js"), "utf8");
 assert.match(constantsSrc, /nel-dynamic-initiative/);
 assert.match(constantsSrc, /panCameraOnPortraitActivation/);
 
-const uiSrc = readFileSync(join(root, "scripts/ui.js"), "utf8");
+const uiSrc = readUiSource(root);
 assert.match(uiSrc, /activate-portrait/);
 assert.match(uiSrc, /activateCombatantPortrait/);
 assert.match(uiSrc, /NDI\.Portrait\.ActivateToken/);

@@ -35,6 +35,11 @@ for (const file of [
   "scripts/phase-timing.js",
   "scripts/dom-patch.js",
   "scripts/i18n.js",
+  "scripts/ui-shared.js",
+  "scripts/ui-carousel.js",
+  "scripts/ui-sidebar.js",
+  "scripts/ui-dialogs.js",
+  "scripts/ui-prompt.js",
 ]) {
   execFileSync(process.execPath, ["--check", join(root, file)], { stdio: "pipe" });
 }
@@ -49,10 +54,17 @@ await import("../scripts/utils.js");
 const zipPath = join(root, "dist", "dynamic-initiative.zip");
 if (existsSync(zipPath)) {
   let listed = "";
+  // GNU tar (e.g. Git Bash's) reads "C:\\..." as a remote host and can't list
+  // zips. On Windows use the system bsdtar, which can; capture stderr so a
+  // failed attempt never prints noise before the PowerShell fallback.
+  const quiet = { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] };
+  const tarBinary = process.platform === "win32"
+    ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
+    : "tar";
   try {
-    listed = execFileSync("tar", ["-tf", zipPath], { encoding: "utf8" });
+    listed = execFileSync(tarBinary, ["-tf", zipPath], quiet);
   } catch (_error) {
-    // Windows may not have tar -tf for zip on older systems; try PowerShell
+    // Older Windows without bsdtar: PowerShell's zip reader.
     listed = execFileSync(
       "powershell",
       [
@@ -60,7 +72,7 @@ if (existsSync(zipPath)) {
         "-Command",
         `Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::OpenRead('${zipPath.replace(/'/g, "''")}').Entries | ForEach-Object { $_.FullName }`,
       ],
-      { encoding: "utf8" },
+      quiet,
     );
   }
   const entries = listed

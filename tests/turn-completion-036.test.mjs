@@ -26,6 +26,7 @@ import {
   skipRemainingTurns,
 } from "../scripts/lifecycle.js";
 import { PHASES, createState } from "../scripts/state.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const moduleJson = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
@@ -142,7 +143,7 @@ assert.ok(controllerSrc.includes("guard-disabled-advance"));
 assert.ok(controllerSrc.includes("CannotAdvanceUseDialog"));
 assert.equal(controllerSrc.includes("UnfinishedTurns"), false);
 
-const uiSrc = readFileSync(join(root, "scripts/ui.js"), "utf8");
+const uiSrc = readUiSource(root);
 assert.ok(uiSrc.includes("shouldGuardIncompletePhase"));
 assert.ok(uiSrc.includes("incompletePhaseGuardDialog"));
 assert.ok(uiSrc.includes("DialogFallbackForce"));

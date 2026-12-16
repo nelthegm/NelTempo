@@ -14,6 +14,7 @@ import {
   displayPortraitFor,
   publicCombatantName,
 } from "../scripts/utils.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
@@ -87,7 +88,7 @@ scenario("public chat names are masked", () => {
 });
 
 scenario("UI renders names, portraits and lists through the visibility helpers", () => {
-  const ui = read("scripts/ui.js");
+  const ui = readUiSource(root);
   assert.match(ui, /displayCombatantName as combatantName/);
   assert.match(ui, /displayPortraitFor as portraitFor/);
   assert.match(ui, /function visibleCombatants\(combat\)[\s\S]*?canUserSeeCombatant/);
@@ -176,7 +177,7 @@ scenario("controller wires late arrivals on create, reload and phase entry", () 
 
 // --- 3. In-place rendering -------------------------------------------------
 scenario("dock and side bar are patched in place, not rebuilt", () => {
-  const ui = read("scripts/ui.js");
+  const ui = readUiSource(root);
   const patch = read("scripts/dom-patch.js");
   assert.match(ui, /export function renderDock\(options = null\)/);
   assert.match(ui, /patchInnerHTML\(root, sidebarInnerHTML/);
@@ -210,7 +211,7 @@ scenario("settings and dialogs no longer hard-code English", () => {
   // Settings shown in the menu (those with a hint) use translation keys.
   assert.equal(/name: "[A-Z][a-z]+[^"]*",\s*hint:/.test(main), false, "setting names are translation keys");
   assert.equal(/hint: "[A-Z][a-z]+ /.test(main), false, "setting hints are translation keys");
-  const ui = read("scripts/ui.js");
+  const ui = readUiSource(root);
   for (const literal of ["Initiative Check</header>", ">Roll Initiative<", ">Later<", '"Awaiting roll"', '"Active turn"', "No eligible combatants", '["acrobatics", "Acrobatics"]']) {
     assert.equal(ui.includes(literal), false, literal);
   }

@@ -18,6 +18,7 @@ import {
 } from "../scripts/gm-chat.js";
 import { MODULE_ID, REQUESTS, SETTINGS } from "../scripts/constants.js";
 import { beginRoundTransition, createState, normalizeState } from "../scripts/state.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const moduleJson = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
@@ -93,7 +94,7 @@ assert.match(mainSrc, /PHASE_BAR_SCALE/);
 assert.match(mainSrc, /range:\s*\{\s*min:\s*50,\s*max:\s*100,\s*step:\s*5/);
 assert.match(mainSrc, /scope:\s*"client"/);
 
-const uiSrc = readFileSync(join(root, "scripts/ui.js"), "utf8");
+const uiSrc = readUiSource(root);
 assert.match(uiSrc, /--ndi-portrait-scale/);
 assert.match(uiSrc, /--ndi-phase-bar-scale/);
 assert.equal(uiSrc.includes("root.style.zoom"), false);

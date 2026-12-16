@@ -20,11 +20,12 @@ import {
 import { SETTINGS } from "../scripts/constants.js";
 import { createLifecycle, delayActiveTurnToRearguard, LIFECYCLE_STATUS } from "../scripts/lifecycle.js";
 import { createState, normalizeState, PHASES, SCHEMA_VERSION } from "../scripts/state.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const controllerSource = readFileSync(join(root, "scripts/controller.js"), "utf8");
 const portraitSource = readFileSync(join(root, "scripts/portrait-activation.js"), "utf8");
-const uiSource = readFileSync(join(root, "scripts/ui.js"), "utf8");
+const uiSource = readUiSource(root);
 const lifecycleSource = readFileSync(join(root, "scripts/lifecycle.js"), "utf8");
 const mainSource = readFileSync(join(root, "scripts/main.js"), "utf8");
 const constantsSource = readFileSync(join(root, "scripts/constants.js"), "utf8");

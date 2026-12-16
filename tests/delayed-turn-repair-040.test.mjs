@@ -39,10 +39,11 @@ import {
   getCombatantInitiativeLane,
   normalizeState,
 } from "../scripts/state.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const controllerSource = readFileSync(join(root, "scripts/controller.js"), "utf8");
-const uiSource = readFileSync(join(root, "scripts/ui.js"), "utf8");
+const uiSource = readUiSource(root);
 const confirmationSource = readFileSync(join(root, "scripts/confirmation.js"), "utf8");
 
 let count = 0;

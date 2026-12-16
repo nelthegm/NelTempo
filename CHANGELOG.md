@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Per-device layout:** a new client setting, **Initiative Layout (This Device)**, lets each player or screen choose Carousel or Side Bar; "Use the GM's default" follows the world setting.
+- **Fits the map area:** the dock centres between the scene controls and Foundry's sidebar instead of on the whole window, so it no longer runs under the sidebar at 1280–1600 px wide, and it refits on window resize and sidebar collapse. During Initiative, Vanguard and Rearguard take only the width their cards need so Awaiting Roll cards are no longer squeezed.
+- **Small screens:** verified at Foundry's minimum of 1024×768 and at 1280×800. At 1024 px the three zones stay side by side (the panel was 589 px tall before; it's about 200 px now). Below 860 px they stack, with empty zones reduced to one line.
+- The Undo notice names the combatant ("Undid: Delay Valeros to rearguard") instead of showing its ID.
+- **End-to-end test (`npm run test:e2e`):** drives a real Foundry server with a GM and a player client through a full round, plus small-screen layout checks, in a throwaway data folder with its own PF2e copy.
+- `scripts/ui.js` is split into `ui-shared`, `ui-carousel`, `ui-sidebar`, `ui-dialogs` and `ui-prompt` modules; `ui.js` remains the entry point.
+- Manifest marks Foundry 14.371 and PF2e 8.7.2 as verified; the README has a support policy.
+- The package test no longer prints `tar: Cannot connect to C:` noise on Windows.
+
 - The module ID stays `nel-dynamic-initiative` permanently (decided for 1.0); only the title is NelTempo. No migration is needed.
 - **Player visibility:** combatants hidden from the tracker are left out of the dock and side bar for players (and out of their progress counts). When PF2e's "Tokens Determine NPC Name Visibility" hides a name, players see "Unknown Creature" with the token's art instead of the actor portrait. Public chat (start-of-turn summaries, timing cards) uses the same masked names; lines about hidden combatants go to the GM only.
 - **Mid-round arrivals:** a party member added after Initiative, or still unrolled when Vanguard starts, is placed in Rearguard for the round instead of silently not acting. Anyone whose lane is the phase in progress (e.g. enemy reinforcements during the Enemy phase) joins it immediately; hidden ones wait for the next roster. The GM gets a whisper and can right-click to move them.

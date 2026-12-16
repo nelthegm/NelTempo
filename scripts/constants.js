@@ -37,6 +37,8 @@ export const SETTINGS = Object.freeze({
   PHASE_BAR_LAYOUT: "phaseBarLayout",
   /** World: carousel (horizontal dock) | sidebar (vertical cutaway portraits). */
   DOCK_LAYOUT: "dockLayout",
+  /** Client: this device's layout ("world" follows the GM's Initiative Layout). */
+  DOCK_LAYOUT_CLIENT: "dockLayoutClient",
   /** One-shot client migration from INTERFACE_SCALE → portrait/phase scales. */
   INTERFACE_SCALE_MIGRATED: "interfaceScaleMigratedV034",
   /** off | reminders | native — turn lifecycle automation mode */

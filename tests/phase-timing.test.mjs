@@ -13,6 +13,7 @@ import {
   reconcilePhaseTiming,
   stopAllPhaseTiming,
 } from "../scripts/phase-timing.js";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
@@ -175,7 +176,7 @@ scenario("activation timing normalisation keeps phase records", () => {
 // --- Wiring (source checks; controller needs live Foundry globals) ---
 const controller = read("scripts/controller.js");
 const main = read("scripts/main.js");
-const ui = read("scripts/ui.js");
+const ui = readUiSource(root);
 const css = read("styles/dynamic-initiative.css");
 const lang = JSON.parse(read("lang/en.json"));
 

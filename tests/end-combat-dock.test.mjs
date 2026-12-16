@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
@@ -32,7 +33,7 @@ assert.match(endBody, /combat end timing cleanup failed/);
 assert.match(endBody, /combat end shield cleanup failed/);
 assert.match(endBody, /combat end source-link release failed/);
 
-const ui = read("scripts/ui.js");
+const ui = readUiSource(root);
 assert.match(ui, /game\.combats\?\.get\?\.\(combat\.id\)/);
 assert.match(ui, /case "end-combat":[\s\S]*removeUI\(\)/);
 const remove = ui.slice(ui.indexOf("export function removeUI"), ui.indexOf("export function syncNativeCombatTracker"));

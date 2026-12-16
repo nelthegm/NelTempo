@@ -2028,7 +2028,18 @@ async function undo(combat, state) {
     revision: saved.revision,
     combatants: combatantIdList(combat).length,
   });
-  notify("info", localize("NDI.Notify.Undid", { label: undone.label }));
+  notify("info", localize("NDI.Notify.Undid", { label: readableHistoryLabel(combat, undone.label) }));
+}
+
+/**
+ * History labels are stored with combatant ids (they must stay stable for
+ * undo bookkeeping); show names instead when a label reaches the screen.
+ */
+export function readableHistoryLabel(combat, label) {
+  return String(label ?? "").replace(/\b[A-Za-z0-9]{16}\b/g, (token) => {
+    const combatant = getCombatant(combat, token);
+    return combatant ? combatantName(combatant) : token;
+  });
 }
 
 async function endDynamicCombat(combat, state) {
