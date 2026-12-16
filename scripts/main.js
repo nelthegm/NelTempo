@@ -2,6 +2,7 @@ import { AUTO_ADVANCE, DOCK_LAYOUTS, TIMING_MODES, MODULE_ID, MODULE_TITLE, PHAS
 import {
   handleActivationTrackingSettingChanged,
   reconcileActivationTimingAfterCombatantDeletion,
+  reconcileLateArrivals,
   reconcileLifecycleOnReady,
   reconcileTimingFromConditionHook,
   requestAction,
@@ -19,6 +20,7 @@ import {
 import {
   handleInitiativePrompt,
   removeUI,
+  remountDock,
   renderDock,
   beginNelTempoWithOptionalCountdown,
   syncNativeCombatTracker,
@@ -28,41 +30,41 @@ import { debug, getCombat, getState } from "./utils.js";
 
 function registerSettings() {
   game.settings.register(MODULE_ID, SETTINGS.PORTRAIT_SIZE, {
-    name: "Portrait Size",
-    hint: "Height of combatant portraits in the NelTempo dock.",
+    name: "NDI.Setting.PortraitSize.Name",
+    hint: "NDI.Setting.PortraitSize.Hint",
     scope: "client",
     config: true,
     type: Number,
     default: 72,
     range: { min: 48, max: 112, step: 4 },
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.VERTICAL_OFFSET, {
-    name: "Top Offset",
-    hint: "Default distance in pixels between the top of the window and the portrait dock. Dragging the dock overrides this locally.",
+    name: "NDI.Setting.VerticalOffset.Name",
+    hint: "NDI.Setting.VerticalOffset.Hint",
     scope: "client",
     config: true,
     type: Number,
     default: 8,
     range: { min: 0, max: 240, step: 2 },
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.MAX_WIDTH, {
-    name: "Maximum Dock Width",
-    hint: "Maximum percentage of the browser width used by the portrait dock.",
+    name: "NDI.Setting.MaxWidth.Name",
+    hint: "NDI.Setting.MaxWidth.Hint",
     scope: "client",
     config: true,
     type: Number,
     default: 62,
     range: { min: 35, max: 95, step: 1 },
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.AUTO_OPEN_PROMPTS, {
-    name: "Automatically Open Initiative Prompts",
-    hint: "Open the NelTempo skill prompt automatically when the GM requests checks.",
+    name: "NDI.Setting.AutoOpenPrompts.Name",
+    hint: "NDI.Setting.AutoOpenPrompts.Hint",
     scope: "client",
     config: true,
     type: Boolean,
@@ -165,7 +167,7 @@ function registerSettings() {
     type: Boolean,
     default: true,
     restricted: true,
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.TRACK_ACTIVATION_TIME, {
@@ -194,7 +196,7 @@ function registerSettings() {
     },
     default: TIMING_MODES.INDIVIDUAL,
     restricted: true,
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.SHOW_ACTIVATION_TIMER, {
@@ -204,12 +206,12 @@ function registerSettings() {
     config: true,
     type: Boolean,
     default: true,
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.DEBUG, {
-    name: "NelTempo Debug Logging",
-    hint: "Write concise NelTempo state diagnostics to the browser console (combat id, phase, revision, counts). No actor or token names.",
+    name: "NDI.Setting.Debug.Name",
+    hint: "NDI.Setting.Debug.Hint",
     scope: "client",
     config: true,
     type: Boolean,
@@ -252,7 +254,7 @@ function registerSettings() {
     type: Number,
     default: 100,
     range: { min: 50, max: 100, step: 5 },
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.PHASE_BAR_SCALE, {
@@ -263,7 +265,7 @@ function registerSettings() {
     type: Number,
     default: 100,
     range: { min: 60, max: 100, step: 10 },
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.PHASE_BAR_LAYOUT, {
@@ -278,7 +280,7 @@ function registerSettings() {
       [PHASE_BAR_LAYOUTS.FULL]: "NDI.Setting.PhaseBarLayout.Full",
     },
     default: PHASE_BAR_LAYOUTS.AUTO,
-    onChange: renderDock,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.DOCK_LAYOUT, {
@@ -292,7 +294,7 @@ function registerSettings() {
       [DOCK_LAYOUTS.SIDEBAR]: "NDI.Setting.DockLayout.Sidebar",
     },
     default: DOCK_LAYOUTS.CAROUSEL,
-    onChange: renderDock,
+    onChange: remountDock,
   });
 }
 
@@ -375,7 +377,7 @@ Hooks.once("ready", () => {
     phase: (phase) => requestAction(REQUESTS.SET_PHASE, { phase }),
     undo: () => requestAction(REQUESTS.UNDO),
     end: () => requestAction(REQUESTS.END_COMBAT),
-    render: renderDock,
+    render: remountDock,
     /**
      * GM-only: toggle observational activation timer for a combatant.
      * Pass a combatant id, or select one encounter token and omit the argument.
@@ -398,9 +400,9 @@ Hooks.once("ready", () => {
     },
   });
 
-  void reconcileLifecycleOnReady().then(() =>
-    reconcileSourceLinkedCombat(getCombat(), { reason: "ready-reload" }),
-  );
+  void reconcileLifecycleOnReady()
+    .then(() => reconcileSourceLinkedCombat(getCombat(), { reason: "ready-reload" }))
+    .then(() => reconcileLateArrivals(getCombat(), { reason: "late-arrival-ready" }));
   renderDock();
   debug("Ready", { core: game.version, pf2e: game.system.version });
 });
@@ -417,6 +419,14 @@ for (const hook of [
 ]) {
   Hooks.on(hook, () => queueMicrotask(renderDock));
 }
+
+// Mid-round arrivals get a lane (party → Rearguard; open phase → join its roster).
+Hooks.on("createCombatant", (combatant) => {
+  queueMicrotask(() => {
+    const combat = combatant?.parent ?? getCombat();
+    if (combat?.id && combat.id === getCombat()?.id) void reconcileLateArrivals(combat);
+  });
+});
 
 Hooks.on("deleteCombat", () => {
   removeUI();

@@ -163,7 +163,8 @@ assert.equal(REQUESTS.START, "start");
 
 // 10. Debug setting registration is client-scoped in source
 const mainSource = read("scripts/main.js");
-assert.ok(mainSource.includes("NelTempo Debug Logging"));
+assert.ok(mainSource.includes("NDI.Setting.Debug.Name"));
+assert.equal(JSON.parse(read("lang/en.json"))["NDI.Setting.Debug.Name"], "NelTempo Debug Logging");
 assert.ok(mainSource.includes('scope: "client"'));
 assert.ok(mainSource.includes("default: false"));
 

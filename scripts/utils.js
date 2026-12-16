@@ -429,6 +429,76 @@ export function combatantName(combatant) {
   return combatant?.name ?? combatant?.actor?.name ?? "Unknown";
 }
 
+function localizeOr(key, fallback) {
+  const text = globalThis.game?.i18n?.localize?.(key);
+  return text && text !== key ? text : fallback;
+}
+
+/**
+ * True when `user` may see the combatant at all. Mirrors Foundry's
+ * Combatant#visible (owner or not hidden) for any user, not just the local one.
+ */
+export function canUserSeeCombatant(combatant, user = globalThis.game?.user) {
+  if (!combatant) return false;
+  if (!combatant.hidden) return true;
+  if (!user || user.isGM) return Boolean(user?.isGM);
+  return Boolean(combatant.actor?.testUserPermission?.(user, "OWNER"));
+}
+
+/**
+ * Whether players in general may know this combatant's real name.
+ * Follows PF2e's token name visibility ("Tokens Determine NPC Name Visibility"):
+ * Combatant/TokenDocument#playersCanSeeName. Systems without it reveal names.
+ */
+export function playersCanSeeCombatantName(combatant) {
+  if (!combatant) return false;
+  if (combatant.actor?.hasPlayerOwner) return true;
+  for (const value of [combatant.playersCanSeeName, combatant.token?.playersCanSeeName]) {
+    if (typeof value === "boolean") return value;
+  }
+  return true;
+}
+
+export function canUserSeeCombatantName(combatant, user = globalThis.game?.user) {
+  if (!combatant) return false;
+  if (user?.isGM) return true;
+  if (user && combatant.actor?.testUserPermission?.(user, "OWNER")) return true;
+  return playersCanSeeCombatantName(combatant);
+}
+
+export function unknownCombatantLabel() {
+  return localizeOr("NDI.Visibility.Unknown", "Unknown Creature");
+}
+
+export function hiddenCombatantLabel() {
+  return localizeOr("NDI.Visibility.Hidden", "Hidden Combatant");
+}
+
+/** The name `user` should see: the real name, or "Unknown Creature". */
+export function displayCombatantName(combatant, user = globalThis.game?.user) {
+  return canUserSeeCombatantName(combatant, user) ? combatantName(combatant) : unknownCombatantLabel();
+}
+
+/** A name safe for public chat: hidden combatants and unrevealed names are masked. */
+export function publicCombatantName(combatant) {
+  if (!combatant) return hiddenCombatantLabel();
+  if (combatant.hidden) return hiddenCombatantLabel();
+  return playersCanSeeCombatantName(combatant) ? combatantName(combatant) : unknownCombatantLabel();
+}
+
+/**
+ * Portrait `user` should see. An unrevealed creature shows its token art —
+ * exactly what the player already sees on the map — never the actor portrait.
+ */
+export function displayPortraitFor(combatant, user = globalThis.game?.user) {
+  if (canUserSeeCombatantName(combatant, user)) return portraitFor(combatant);
+  return (
+    combatant?.token?.texture?.src ??
+    combatant?.token?.document?.texture?.src ??
+    "icons/svg/mystery-man.svg"
+  );
+}
+
 export function getCombatant(combat, combatantId) {
   return combat?.combatants?.get?.(combatantId) ?? combat?.combatants?.find?.((c) => c.id === combatantId) ?? null;
 }

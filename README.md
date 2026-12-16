@@ -99,6 +99,16 @@ Set **Initiative Layout** to **Side Bar** to replace the horizontal carousel wit
 - Double-click any portrait to move the camera to that token (a GM viewing another scene is taken to the token's scene).
 - Section colours: Vanguard green, Enemy red, Rearguard purple.
 
+### What players see
+
+- Combatants hidden from the combat tracker are not shown to players at all.
+- With PF2e's **Tokens Determine NPC Name Visibility** on, an NPC whose token name is not shown to players appears as **Unknown Creature** with its token art.
+- Public chat cards use the same masked names.
+
+### Joining mid-round
+
+A party member added after Initiative (or still unrolled when Vanguard starts) acts in **Rearguard** that round. A combatant added during the phase they belong to (e.g. enemy reinforcements during the Enemy phase) joins it straight away. The GM is told in a whisper and can right-click the portrait to move them.
+
 ### Whole Phase timing
 
 With **Activation Timing Mode** set to **Whole phase**, each Vanguard, Enemy and Rearguard phase gets one stopwatch. It starts when the phase opens, stops when every turn in it is done (or the phase is left), and resumes if a turn is reopened. Empty phases are not timed. The running time shows in the acting section header of the side bar (and in the carousel phase bar).

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Player visibility:** combatants hidden from the tracker are left out of the dock and side bar for players (and out of their progress counts). When PF2e's "Tokens Determine NPC Name Visibility" hides a name, players see "Unknown Creature" with the token's art instead of the actor portrait. Public chat (start-of-turn summaries, timing cards) uses the same masked names; lines about hidden combatants go to the GM only.
+- **Mid-round arrivals:** a party member added after Initiative, or still unrolled when Vanguard starts, is placed in Rearguard for the round instead of silently not acting. Anyone whose lane is the phase in progress (e.g. enemy reinforcements during the Enemy phase) joins it immediately; hidden ones wait for the next roster. The GM gets a whisper and can right-click to move them.
+- **In-place rendering:** the dock and side bar are patched instead of rebuilt on every hook. Unchanged cards keep their elements, images and hover state; identical renders touch nothing; broken portrait URLs are not re-requested. Settings changes still rebuild.
+- **Localization:** remaining hard-coded English (portrait status text, zone labels, phase bar, the Initiative Check dialog, chat headings, timing summary cards, durations and five settings) moved to `lang/en.json`. Skill names come from PF2e's own translations.
 - Side bar: Enemy is now red and Rearguard purple.
 - Double-click a portrait (side bar or carousel) to move the camera to its token; a GM on another scene is taken to the token's scene.
 - Replaces the Off / Prompt / Automatic auto-advance dropdown with an **Auto-Advance Phases** checkbox. It advances when every turn in the phase is done and also skips phases with nobody in them (e.g. an empty Vanguard), chaining up to the next round's Initiative. Worlds set to Automatic are migrated to checked; Prompt mode is retired.

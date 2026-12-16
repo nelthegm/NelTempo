@@ -90,6 +90,7 @@ import {
   PLACEMENT_MODES,
   appendToOpenRoster,
   applyCurrentRoundPlacement,
+  placeLateArrivals,
   buildEditorProjection,
   cancelQueuedCorrection,
   destinationIsCurrent,
@@ -129,6 +130,8 @@ import {
   combatantName,
   combatantSide,
   debug,
+  escapeHTML,
+  publicCombatantName,
   diag,
   getCombat,
   getCombatant,
@@ -387,8 +390,8 @@ export function isActivationTrackingEnabled() {
 }
 
 function safeActivationLabel(combatant) {
-  if (!combatant || combatant.hidden) return "Hidden Combatant";
-  return combatantName(combatant) || "Combatant";
+  // Timing summaries are public chat: never reveal hidden or unidentified names.
+  return publicCombatantName(combatant) || "Combatant";
 }
 
 function beginActivationObservation(state, combatant, now = Date.now()) {
@@ -473,18 +476,47 @@ function refreshActivationSummaryLabels(state, combat) {
   return next;
 }
 
+function phaseDisplayLabel(phase) {
+  const key = {
+    [PHASES.INITIATIVE]: "NDI.Phase.Initiative",
+    [PHASES.VANGUARD]: "NDI.Phase.Vanguard",
+    [PHASES.ENEMY]: "NDI.Phase.Enemy",
+    [PHASES.REARGUARD]: "NDI.Phase.Rearguard",
+  }[phase];
+  return key ? localize(key) : String(phase ?? "");
+}
+
+/**
+ * One start-of-turn summary line, kept in two forms: the GM's (real name) and
+ * the public one (masked name, or null for a hidden combatant).
+ */
+function summaryLine(key, combatant) {
+  return {
+    gm: localize(key, { name: escapeHTML(combatantName(combatant)) }),
+    public: combatant?.hidden ? null : localize(key, { name: escapeHTML(publicCombatantName(combatant)) }),
+  };
+}
+
+function summaryBody(state, lines) {
+  const label = phaseDisplayLabel(state.phase);
+  return `<h3>${escapeHTML(localize("NDI.Lifecycle.Summary.Begins", { phase: label }))}</h3><p>${escapeHTML(localize("NDI.Lifecycle.Summary.StartEffects"))}</p><ul>${lines
+    .map((line) => `<li>${line}</li>`)
+    .join("")}</ul>`;
+}
+
 async function maybePostPhaseLifecycleSummary(combat, state, lines) {
   const mode = phaseLifecycleSummaryMode();
   if (mode === PHASE_LIFECYCLE_SUMMARY.OFF || !lines?.length) return;
-  const label = String(state.phase ?? "").replace(/^\w/, (c) => c.toUpperCase());
-  const body = `<h3>${label} Begins</h3><p>Start-of-turn effects:</p><ul>${lines
-    .map((line) => `<li>${line}</li>`)
-    .join("")}</ul>`;
   if (mode === PHASE_LIFECYCLE_SUMMARY.GM) {
-    await createGmOnlyChat(body);
+    await createGmOnlyChat(summaryBody(state, lines.map((line) => line.gm)));
     return;
   }
-  await publicChat(body);
+  const visible = lines.map((line) => line.public).filter(Boolean);
+  if (visible.length) await publicChat(summaryBody(state, visible));
+  // Hidden combatants still get their line, for the GM's eyes only.
+  if (visible.length < lines.length) {
+    await createGmOnlyChat(summaryBody(state, lines.filter((line) => !line.public).map((line) => line.gm)));
+  }
 }
 
 async function processSourceLinkedBoundarySafely(combat, state, combatantId, kind) {
@@ -589,7 +621,7 @@ async function runStartBoundary(
       result = await processStartTurn(combat, combatantId);
     } else if (automation === TURN_LIFECYCLE_AUTOMATION.REMINDERS) {
       summaryLines.push(
-        localize("NDI.Lifecycle.Summary.ReminderStart", { name: combatantName(liveCombatant) }),
+        summaryLine("NDI.Lifecycle.Summary.ReminderStart", liveCombatant),
       );
       result = { ok: true, nativeMethod: "reminder", reason: null };
     } else {
@@ -603,7 +635,7 @@ async function runStartBoundary(
       emitCombatantTurnReady(combat, next, combatantId);
       if (automation === TURN_LIFECYCLE_AUTOMATION.NATIVE) {
         summaryLines.push(
-          localize("NDI.Lifecycle.Summary.StartProcessed", { name: combatantName(liveCombatant) }),
+          summaryLine("NDI.Lifecycle.Summary.StartProcessed", liveCombatant),
         );
       }
       lifecycleDiag("combatant-start-complete", combat, next, {
@@ -626,7 +658,7 @@ async function runStartBoundary(
       });
       emitLifecycleReview(combat, next, combatantId, "start");
       summaryLines.push(
-        localize("NDI.Lifecycle.Summary.StartReview", { name: combatantName(liveCombatant) }),
+        summaryLine("NDI.Lifecycle.Summary.StartReview", liveCombatant),
       );
       lifecycleDiag("combatant-start-failed", combat, next, {
         combatantId: shortId(combatantId),
@@ -881,7 +913,64 @@ async function runEndBoundary(
 /**
  * Enter a lifecycle phase: snapshot roster, run starts, open for play.
  */
+function lateArrivalDescriptors(combat) {
+  return [...combat.combatants]
+    .filter((combatant) => combatant?.id)
+    .map((combatant) => ({
+      id: combatant.id,
+      side: combatantSide(combatant),
+      available: !isUnavailable(combatant),
+      hidden: Boolean(combatant.hidden),
+    }));
+}
+
+async function noticeLateArrivals(combat, placed, joined) {
+  const names = (ids) => ids
+    .map((id) => getCombatant(combat, id))
+    .filter(Boolean)
+    .map((combatant) => escapeHTML(combatantName(combatant)))
+    .join(", ");
+  const lines = [];
+  if (placed.length) lines.push(localize("NDI.LateJoin.PlacedRearguard", { names: names(placed) }));
+  if (joined.length) lines.push(localize("NDI.LateJoin.JoinedPhase", { names: names(joined) }));
+  if (!lines.length) return;
+  lines.push(localize("NDI.LateJoin.EditHint"));
+  try {
+    await createGmOnlyChat(lines.map((line) => `<p>${line}</p>`).join(""));
+  } catch (_error) {
+    // Notice only.
+  }
+}
+
+/**
+ * Primary GM: give mid-round arrivals a lane (see placeLateArrivals) and add
+ * anyone whose lane is the open phase to its roster. Safe to call repeatedly.
+ */
+export async function reconcileLateArrivals(combat = getCombat(), { reason = "late-arrival" } = {}) {
+  if (!isPrimaryGM() || !combat) return;
+  return runCombatMutation(combat.id, async () => {
+    const state = getState(combat);
+    if (!state?.enabled || !isLifecyclePhase(state.phase)) return;
+    if (![LIFECYCLE_STATUS.OPEN, LIFECYCLE_STATUS.COMPLETE].includes(state.lifecycle?.status)) return;
+    const result = placeLateArrivals(state, lateArrivalDescriptors(combat));
+    if (!result.placed.length && !result.joined.length) return;
+    let next = result.state;
+    await persistState(combat, next, reason);
+    if (result.joined.length) {
+      next = reconcileTimingState(combat, next, { reason }).state;
+      await persistState(combat, next, `${reason}-timing`);
+    }
+    await noticeLateArrivals(combat, result.placed, result.joined);
+  });
+}
+
 async function enterLifecyclePhase(combat, state, targetPhase) {
+  // Anyone still unrolled acts in Rearguard rather than silently skipping the round.
+  const late = placeLateArrivals({ ...state, phase: targetPhase }, lateArrivalDescriptors(combat), { joinOpenPhase: false });
+  if (late.placed.length) {
+    state = { ...late.state, phase: state.phase };
+    void noticeLateArrivals(combat, late.placed, []);
+  }
   const roster = snapshotRoster(combat, state, targetPhase);
   let next = withHistory(state, `Enter ${targetPhase} phase`);
   next.phase = targetPhase;
@@ -1080,14 +1169,13 @@ async function transitionToPhase(combat, state, targetPhase, options = {}) {
         await resetPartyNativeInitiative(combat);
         await persistState(combat, next, "phase-change-initiative");
         lifecycleDiag("phase-change-complete", combat, next);
-        await publicChat(`<h3>Round ${next.round}: Initiative Phase</h3>`);
+        await publicChat(`<h3>${escapeHTML(localize("NDI.Chat.RoundPhase", { round: next.round, phase: phaseDisplayLabel(PHASES.INITIATIVE) }))}</h3>`);
         return next;
       }
 
       if (isLifecyclePhase(targetPhase)) {
         next = await enterLifecyclePhase(combat, next, targetPhase);
-        const label = targetPhase.charAt(0).toUpperCase() + targetPhase.slice(1);
-        await publicChat(`<h3>Round ${next.round}: ${label} Phase</h3>`);
+        await publicChat(`<h3>${escapeHTML(localize("NDI.Chat.RoundPhase", { round: next.round, phase: phaseDisplayLabel(targetPhase) }))}</h3>`);
         return next;
       }
 
@@ -1200,7 +1288,7 @@ async function promptInitiative(combat, state) {
   Hooks.callAll(`${MODULE_ID}.showPrompt`, prompt);
   game.socket.emit(SOCKET_NAME, prompt);
   await publicChat(
-    `<h3>Round ${next.round}: Initiative Checks</h3><p>Roll against Enemy Initiative DC <strong>${next.enemyDC}</strong>.</p>`,
+    `<h3>${escapeHTML(localize("NDI.Chat.InitiativeChecks", { round: next.round }))}</h3><p>${localize("NDI.Chat.RollAgainstDC", { dc: `<strong>${Number(next.enemyDC)}</strong>` })}</p>`,
   );
 }
 

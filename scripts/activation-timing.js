@@ -7,6 +7,8 @@
  */
 
 /** Defensive ceiling for a single uninterrupted segment after a forward clock jump. */
+import { tr } from "./i18n.js";
+
 export const MAX_ACTIVATION_SEGMENT_MS = 7 * 24 * 60 * 60 * 1000;
 
 function plainObject(value) {
@@ -218,11 +220,16 @@ export function formatActivationDurationAria(milliseconds) {
   const totalMinutes = Math.floor(totalSeconds / 60);
   const minutes = totalMinutes % 60;
   const hours = Math.floor(totalMinutes / 60);
+  const unit = (count, one, many, fallbackOne, fallbackMany) => (count === 1
+    ? tr(one, fallbackOne, { count })
+    : tr(many, fallbackMany, { count }));
   const parts = [];
-  if (hours) parts.push(`${hours} ${hours === 1 ? "hour" : "hours"}`);
-  if (minutes) parts.push(`${minutes} ${minutes === 1 ? "minute" : "minutes"}`);
-  if (seconds || parts.length === 0) parts.push(`${seconds} ${seconds === 1 ? "second" : "seconds"}`);
-  return `Active for ${parts.join(" ")}`;
+  if (hours) parts.push(unit(hours, "NDI.Duration.Hour", "NDI.Duration.Hours", "{count} hour", "{count} hours"));
+  if (minutes) parts.push(unit(minutes, "NDI.Duration.Minute", "NDI.Duration.Minutes", "{count} minute", "{count} minutes"));
+  if (seconds || parts.length === 0) {
+    parts.push(unit(seconds, "NDI.Duration.Second", "NDI.Duration.Seconds", "{count} second", "{count} seconds"));
+  }
+  return tr("NDI.Duration.ActiveFor", "Active for {duration}", { duration: parts.join(" ") });
 }
 
 export function buildActivationTimingSummary(timing) {
@@ -267,14 +274,15 @@ export function activationTimingSummaryHTML(timing) {
         <td>${formatActivationDuration(entry.totalMs)}</td>
         <td>${formatActivationDuration(entry.averageMs)}</td>
       </tr>`).join("")
-    : '<tr><td colspan="4">No activation timing was recorded.</td></tr>';
+    : `<tr><td colspan="4">${escapeHTML(tr("NDI.TimingSummary.None", "No activation timing was recorded."))}</td></tr>`;
+  const th = (key, fallback) => `<th>${escapeHTML(tr(key, fallback))}</th>`;
   return `<section class="ndi-combat-timing-summary">
-    <h3>NelTempo — Combat Timing</h3>
+    <h3>${escapeHTML(tr("NDI.TimingSummary.Title", "NelTempo — Combat Timing"))}</h3>
     <table>
-      <thead><tr><th>Combatant</th><th>Activations</th><th>Total Active Time</th><th>Average</th></tr></thead>
+      <thead><tr>${th("NDI.TimingSummary.Combatant", "Combatant")}${th("NDI.TimingSummary.Activations", "Activations")}${th("NDI.TimingSummary.TotalActive", "Total Active Time")}${th("NDI.TimingSummary.Average", "Average")}</tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <p><strong>Total Active Time:</strong> ${formatActivationDuration(summary.totalMs)}</p>
+    <p><strong>${escapeHTML(tr("NDI.TimingSummary.TotalActive", "Total Active Time"))}:</strong> ${formatActivationDuration(summary.totalMs)}</p>
   </section>`;
 }
 

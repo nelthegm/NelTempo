@@ -53,6 +53,8 @@ export const PLACEMENT_METHODS = Object.freeze({
   GM_CURRENT: "gm-current-round",
   GM_NEXT: "gm-next-round",
   GM_PENDING_RESET: "gm-pending-reset",
+  /** Automatic: joined after Initiative, or never rolled — acts in Rearguard. */
+  LATE_JOIN: "late-join",
 });
 
 export const CORRECTION_STATUS = Object.freeze({
@@ -653,6 +655,66 @@ export function leaveOpenRoster(state, combatantId, { userId = null } = {}) {
 
   void userId;
   return { state: next, changed: true, reason: null };
+}
+
+/**
+ * Place combatants who have no lane once the acting phases have begun.
+ *
+ * - A party combatant still awaiting a roll (joined mid-round, or the round
+ *   moved on without their roll) is placed in Rearguard for this round.
+ * - Anyone whose lane is the phase currently open, but who is missing from its
+ *   roster (e.g. reinforcements added during the Enemy phase), joins it.
+ *
+ * `descriptors`: [{ id, side: "party"|"enemy", available: boolean, hidden: boolean }].
+ * Pure: returns the next state plus what changed; never fabricates a roll total.
+ */
+export function placeLateArrivals(state, descriptors, { joinOpenPhase = true } = {}) {
+  let next = cloneState(state);
+  const placed = [];
+  const joined = [];
+  if (![PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD].includes(next.phase)) {
+    return { state: next, placed, joined };
+  }
+  for (const descriptor of descriptors ?? []) {
+    if (!descriptor?.id || descriptor.available === false) continue;
+    const id = String(descriptor.id);
+    const side = descriptor.side === "party" ? "party" : "enemy";
+    let lane = resolveCombatantPlacement(next, id, side);
+    if (side === "party" && lane === PLACEMENTS.PENDING) {
+      next = applyCurrentRoundPlacement(next, id, PLACEMENTS.REARGUARD, {
+        originalPhase: PLACEMENTS.PENDING,
+        method: PLACEMENT_METHODS.LATE_JOIN,
+      });
+      const result = next.results?.[id];
+      if (result && result.total == null) result.label = "Joined late";
+      lane = PLACEMENTS.REARGUARD;
+      placed.push(id);
+    }
+    const lifecycle = next.lifecycle;
+    if (
+      !joinOpenPhase ||
+      // A GM adding a hidden combatant mid-phase is staging it: don't make the
+      // open phase wait on it. It joins the next roster as usual.
+      descriptor.hidden ||
+      lane !== next.phase ||
+      !lifecycle ||
+      ![LIFECYCLE_STATUS.OPEN, LIFECYCLE_STATUS.COMPLETE].includes(lifecycle.status) ||
+      lifecycle.roster?.includes(id) ||
+      hasCompletedTurnThisRound(next, id)
+    ) {
+      continue;
+    }
+    // A finished phase reopens for the newcomer, exactly like a GM placement join.
+    if (lifecycle.status === LIFECYCLE_STATUS.COMPLETE) lifecycle.status = LIFECYCLE_STATUS.OPEN;
+    const appended = appendToOpenRoster(next, id, {
+      initiativeTotal: resultForCurrentRound(next, id)?.total ?? null,
+    });
+    if (appended.changed) {
+      next = appended.state;
+      joined.push(id);
+    }
+  }
+  return { state: next, placed, joined };
 }
 
 export function buildEditorProjection(state, combatantId, { side = "party", revision = 0 } = {}) {

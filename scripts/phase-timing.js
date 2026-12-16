@@ -10,6 +10,7 @@
  */
 
 import { MAX_ACTIVATION_SEGMENT_MS, formatActivationDuration } from "./activation-timing.js";
+import { tr } from "./i18n.js";
 
 export const MAX_PHASE_RECORDS = 300;
 const PHASE_KINDS = new Set(["vanguard", "enemy", "rearguard"]);
@@ -158,10 +159,18 @@ export function findPhaseRecord(records, phaseInstanceId) {
   return records.find((record) => record?.id === String(phaseInstanceId)) ?? null;
 }
 
-const PHASE_LABELS = { vanguard: "Vanguard", enemy: "Enemy", rearguard: "Rearguard" };
+const PHASE_LABELS = {
+  vanguard: ["NDI.Phase.Vanguard", "Vanguard"],
+  enemy: ["NDI.Phase.Enemy", "Enemy"],
+  rearguard: ["NDI.Phase.Rearguard", "Rearguard"],
+};
 
 export function phaseRecordLabel(record) {
-  return `${PHASE_LABELS[record.phase] ?? record.phase} · Round ${record.round}`;
+  const [key, fallback] = PHASE_LABELS[record.phase] ?? [null, record.phase];
+  return tr("NDI.PhaseSummary.PhaseRound", "{phase} · Round {round}", {
+    phase: key ? tr(key, fallback) : fallback,
+    round: record.round,
+  });
 }
 
 /**
@@ -220,15 +229,15 @@ function phaseLineHTML(title, record) {
   if (!record) return "";
   const who = record.participants.filter((p) => p.side === "party").map((p) => escapeHTML(p.label)).join(", ")
     || record.participants.map((p) => escapeHTML(p.label)).join(", ");
-  return `<p><strong>${title}:</strong> ${escapeHTML(phaseRecordLabel(record))} — ${formatActivationDuration(record.durationMs)}<br><em>${who}</em></p>`;
+  return `<p><strong>${escapeHTML(title)}:</strong> ${escapeHTML(phaseRecordLabel(record))} — ${formatActivationDuration(record.durationMs)}<br><em>${who}</em></p>`;
 }
 
 export function phaseTimingSummaryHTML(records, options = {}) {
   const summary = buildPhaseTimingSummary(records, options);
   if (!summary.partyPhaseCount && !summary.enemyPhaseCount) {
     return `<section class="ndi-combat-timing-summary">
-      <h3>NelTempo — Phase Timing</h3>
-      <p>No phase timing was recorded.</p>
+      <h3>${escapeHTML(tr("NDI.PhaseSummary.Title", "NelTempo — Phase Timing"))}</h3>
+      <p>${escapeHTML(tr("NDI.PhaseSummary.None", "No phase timing was recorded."))}</p>
     </section>`;
   }
   const playerRows = summary.players.length
@@ -237,17 +246,20 @@ export function phaseTimingSummaryHTML(records, options = {}) {
         <td>${player.phases}</td>
         <td>${formatActivationDuration(player.totalMs)}</td>
       </tr>`).join("")
-    : '<tr><td colspan="3">No party phases were recorded.</td></tr>';
+    : `<tr><td colspan="3">${escapeHTML(tr("NDI.PhaseSummary.NoParty", "No party phases were recorded."))}</td></tr>`;
+  const phases = (count) => (count === 1
+    ? tr("NDI.PhaseSummary.OnePhase", "{count} phase", { count })
+    : tr("NDI.PhaseSummary.Phases", "{count} phases", { count }));
   return `<section class="ndi-combat-timing-summary">
-    <h3>NelTempo — Phase Timing</h3>
-    ${phaseLineHTML("Fastest party phase", summary.fastest)}
-    ${phaseLineHTML("Slowest party phase", summary.slowest)}
+    <h3>${escapeHTML(tr("NDI.PhaseSummary.Title", "NelTempo — Phase Timing"))}</h3>
+    ${phaseLineHTML(tr("NDI.PhaseSummary.Fastest", "Fastest party phase"), summary.fastest)}
+    ${phaseLineHTML(tr("NDI.PhaseSummary.Slowest", "Slowest party phase"), summary.slowest)}
     <table>
-      <thead><tr><th>Player</th><th title="Party phases taken part in">Phases</th><th title="Total time of the party phases they were in">Time</th></tr></thead>
+      <thead><tr><th>${escapeHTML(tr("NDI.PhaseSummary.Player", "Player"))}</th><th title="${escapeHTML(tr("NDI.PhaseSummary.PhasesHint", "Party phases taken part in"))}">${escapeHTML(tr("NDI.PhaseSummary.PhasesColumn", "Phases"))}</th><th title="${escapeHTML(tr("NDI.PhaseSummary.TimeHint", "Total time of the party phases they were in"))}">${escapeHTML(tr("NDI.PhaseSummary.Time", "Time"))}</th></tr></thead>
       <tbody>${playerRows}</tbody>
     </table>
-    <p><strong>Party total:</strong> ${formatActivationDuration(summary.partyTotalMs)} across ${summary.partyPhaseCount} phase${summary.partyPhaseCount === 1 ? "" : "s"}</p>
-    <p><strong>Enemy phase total:</strong> ${formatActivationDuration(summary.enemyTotalMs)} across ${summary.enemyPhaseCount} phase${summary.enemyPhaseCount === 1 ? "" : "s"}${summary.enemyPhaseCount ? ` (average ${formatActivationDuration(summary.enemyAverageMs)})` : ""}</p>
-    <p><strong>Combat total:</strong> ${formatActivationDuration(summary.totalMs)}</p>
+    <p><strong>${escapeHTML(tr("NDI.PhaseSummary.PartyTotal", "Party total"))}:</strong> ${escapeHTML(tr("NDI.PhaseSummary.Across", "{time} across {phases}", { time: formatActivationDuration(summary.partyTotalMs), phases: phases(summary.partyPhaseCount) }))}</p>
+    <p><strong>${escapeHTML(tr("NDI.PhaseSummary.EnemyTotal", "Enemy phase total"))}:</strong> ${escapeHTML(tr("NDI.PhaseSummary.Across", "{time} across {phases}", { time: formatActivationDuration(summary.enemyTotalMs), phases: phases(summary.enemyPhaseCount) }))}${summary.enemyPhaseCount ? ` (${escapeHTML(tr("NDI.PhaseSummary.Average", "average {time}", { time: formatActivationDuration(summary.enemyAverageMs) }))})` : ""}</p>
+    <p><strong>${escapeHTML(tr("NDI.PhaseSummary.CombatTotal", "Combat total"))}:</strong> ${formatActivationDuration(summary.totalMs)}</p>
   </section>`;
 }

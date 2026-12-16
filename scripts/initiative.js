@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { MODULE_ID } from "./constants.js";
 import { debug, escapeHTML, notify, slugLabel } from "./utils.js";
 
@@ -53,7 +54,7 @@ export async function rollDynamicInitiative(combatant, { skill, dc, initial }) {
     return { total: Number(roll.total), skill, label, roll };
   } catch (error) {
     console.error(`${MODULE_ID} | PF2e statistic roll failed; using fallback`, error);
-    notify("warn", `Dynamic Initiative could not use PF2e's ${label} roll workflow. A basic fallback roll was used.`);
+    notify("warn", tr("NDI.Prompt.FallbackRoll", "NelTempo could not use PF2e's {label} roll workflow. A basic fallback roll was used.", { label }));
     const roll = await fallbackRoll(actor, skill, `${label} vs DC ${dc}`);
     debug("Fallback initiative roll", { actor: actor.name, skill, total: roll.total });
     return { total: Number(roll.total), skill, label, roll };

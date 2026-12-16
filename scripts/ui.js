@@ -21,6 +21,7 @@ import {
 import { shouldGuardIncompletePhase } from "./controller.js";
 import { PLACEMENT_MODES, PLACEMENTS, placementForCurrentRound, queuedCorrectionFor } from "./placement-editor.js";
 import { activateCombatantPortrait, panToCombatant } from "./portrait-activation.js";
+import { bindPortraitFallback, patchInnerHTML, portraitSrc } from "./dom-patch.js";
 import {
   currentPhaseBarScalePercent,
   currentPortraitScalePercent,
@@ -43,7 +44,7 @@ import {
 } from "./timing.js";
 import {
   activePlayerOwners,
-  combatantName,
+  canUserSeeCombatant,
   combatantSide,
   currentPortraitSize,
   escapeHTML,
@@ -52,8 +53,9 @@ import {
   getState,
   isUnavailable,
   isUnconscious,
+  displayCombatantName as combatantName,
+  displayPortraitFor as portraitFor,
   ownedPartyCombatants,
-  portraitFor,
   standardSkillChoices,
   suggestedSkillFor,
   userCanOwnCombatant,
@@ -177,8 +179,18 @@ function lifecycleBusy(state) {
   return [LIFECYCLE_STATUS.PREPARING, LIFECYCLE_STATUS.STARTING, LIFECYCLE_STATUS.ENDING].includes(status);
 }
 
+/** Combatants the local user may see: GM-hidden ones are left out for players. */
+function visibleCombatants(combat) {
+  return [...(combat?.combatants ?? [])].filter((combatant) => canUserSeeCombatant(combatant));
+}
+
+/** Ids used for on-screen progress counts, so players never count hidden combatants. */
+function displayCombatantIds(combat) {
+  return visibleCombatants(combat).map((combatant) => combatant.id);
+}
+
 function phaseCombatants(combat, state) {
-  const combatants = [...combat.combatants].filter((combatant) => !isUnavailable(combatant));
+  const combatants = visibleCombatants(combat).filter((combatant) => !isUnavailable(combatant));
   switch (state.phase) {
     case PHASES.INITIATIVE:
       return combatants.filter((combatant) => combatantSide(combatant) === "party");
@@ -310,11 +322,11 @@ function delayTooltip(combatant, state) {
 function statusFor(combatant, state) {
   if (state.phase === PHASES.INITIATIVE) {
     const result = resultForCurrentRound(state, combatant.id);
-    if (!result) return "Awaiting roll";
+    if (!result) return t("NDI.Status.AwaitingRoll");
     if (result.forced) return phaseLabel(result.phase);
     return `${result.label ?? result.skill}: ${result.total} · ${phaseLabel(result.phase)}`;
   }
-  if (isUnconscious(combatant)) return "Unconscious · Rearguard";
+  if (isUnconscious(combatant)) return t("NDI.Status.UnconsciousRearguard");
   if (lifecycleBusy(state)) return t("NDI.Lifecycle.StartingPhase").replace("…", "");
   if (state.lifecycle?.status === LIFECYCLE_STATUS.ENDING) return t("NDI.Lifecycle.EndingPhase");
   if (state.lifecycle) {
@@ -331,9 +343,9 @@ function statusFor(combatant, state) {
     const badgeLabel = timingBadgeLabel(badge);
     if (badgeLabel) return badgeLabel;
   }
-  if (state.activeCombatantId === combatant.id) return "Active turn";
-  if (state.delayed?.[combatant.id]) return "Delayed to Rearguard";
-  return "Ready";
+  if (state.activeCombatantId === combatant.id) return t("NDI.Status.ActiveTurn");
+  if (state.delayed?.[combatant.id]) return t("NDI.Status.DelayedRearguard");
+  return t("NDI.Status.Ready");
 }
 
 function portraitClasses(combatant, state, baseClass = "ndi-portrait") {
@@ -503,7 +515,7 @@ function portraitHTML(combatant, state) {
   return `<article class="${portraitClasses(combatant, state)}" data-combatant-id="${combatant.id}">
     <button type="button" class="ndi-portrait-main" data-action="activate-portrait" data-combatant-id="${combatant.id}" title="${escapeHTML(portraitTip)}" aria-label="${escapeHTML(portraitTip)}">
       <span class="ndi-image-wrap">
-        <img src="${escapeHTML(portraitFor(combatant))}" alt="${escapeHTML(combatantName(combatant))}" draggable="false">
+        <img src="${escapeHTML(portraitSrc(portraitFor(combatant)))}" alt="${escapeHTML(combatantName(combatant))}" draggable="false">
         ${resultBadge}
         ${endedBadge}
         ${lifecyclePip}
@@ -549,9 +561,9 @@ function gmTimingMenuHTML(combatant, state) {
 function initiativeZoneHTML({ label, zone, combatants, state, icon }) {
   const cards = combatants.length
     ? combatants.map((combatant) => portraitHTML(combatant, state)).join("")
-    : `<span class="ndi-zone-empty">None</span>`;
+    : `<span class="ndi-zone-empty">${escapeHTML(t("NDI.Zone.None"))}</span>`;
   return `<section class="ndi-initiative-zone is-${zone}-zone">
-    <div class="ndi-zone-title"><i class="fa-solid ${icon}"></i> ${label}</div>
+    <div class="ndi-zone-title"><i class="fa-solid ${icon}"></i> ${escapeHTML(label)}</div>
     <div class="ndi-zone-portraits">${cards}</div>
   </section>`;
 }
@@ -569,9 +581,9 @@ function initiativeStageHTML(combatants, state) {
   }
 
   return `<div class="ndi-initiative-stage">
-    ${initiativeZoneHTML({ label: "Vanguard", zone: "vanguard", combatants: vanguard, state, icon: "fa-forward" })}
-    ${initiativeZoneHTML({ label: "Awaiting Roll", zone: "awaiting", combatants: awaiting, state, icon: "fa-dice-d20" })}
-    ${initiativeZoneHTML({ label: "Rearguard", zone: "rearguard", combatants: rearguard, state, icon: "fa-shield" })}
+    ${initiativeZoneHTML({ label: phaseLabel(PHASES.VANGUARD), zone: "vanguard", combatants: vanguard, state, icon: "fa-forward" })}
+    ${initiativeZoneHTML({ label: t("NDI.Sidebar.AwaitingRoll"), zone: "awaiting", combatants: awaiting, state, icon: "fa-dice-d20" })}
+    ${initiativeZoneHTML({ label: phaseLabel(PHASES.REARGUARD), zone: "rearguard", combatants: rearguard, state, icon: "fa-shield" })}
   </div>`;
 }
 
@@ -580,7 +592,7 @@ function portraitStageHTML(combatants, state) {
   return `<div class="ndi-portraits ${combatants.length ? "" : "is-empty"}">
     ${combatants.length
       ? combatants.map((combatant) => portraitHTML(combatant, state)).join("")
-      : `<p>No eligible combatants in this phase.</p>`}
+      : `<p>${escapeHTML(t("NDI.Dock.NoCombatants"))}</p>`}
   </div>`;
 }
 
@@ -597,7 +609,7 @@ function phaseProgressHTML(combat, state) {
     return `<div class="ndi-phase-progress is-error" role="status">${escapeHTML(t("NDI.Lifecycle.Interrupted"))}</div>`;
   }
   const progress = lifecycleProgress(state.lifecycle, {
-    combatantIds: [...combat.combatants].map((c) => c.id),
+    combatantIds: displayCombatantIds(combat),
   });
   const endedLabel = t("NDI.Lifecycle.EndedProgress", { ended: progress.ended, total: progress.total });
   const reviewLabel =
@@ -640,7 +652,7 @@ function countdownPillHTML(state) {
 function compactProgressText(combat, state) {
   if (!isLifecyclePhase(state.phase) || !state.lifecycle) return "";
   const progress = lifecycleProgress(state.lifecycle, {
-    combatantIds: [...combat.combatants].map((c) => c.id),
+    combatantIds: displayCombatantIds(combat),
   });
   return `${progress.ended}/${progress.total}`;
 }
@@ -648,7 +660,7 @@ function compactProgressText(combat, state) {
 function gmPrimaryPhaseButtonHTML(combat, state) {
   const lifecycle = state.lifecycle;
   const progress = lifecycle
-    ? lifecycleProgress(lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) })
+    ? lifecycleProgress(lifecycle, { combatantIds: displayCombatantIds(combat) })
     : null;
   const phaseComplete = lifecycle?.status === LIFECYCLE_STATUS.COMPLETE || progress?.complete;
   const busy = lifecycleBusy(state);
@@ -681,7 +693,7 @@ function gmPrimaryPhaseButtonHTML(combat, state) {
 function gmOverflowItemsHTML(combat, state) {
   const lifecycle = state.lifecycle;
   const progress = lifecycle
-    ? lifecycleProgress(lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) })
+    ? lifecycleProgress(lifecycle, { combatantIds: displayCombatantIds(combat) })
     : null;
   const open = lifecycle?.status === LIFECYCLE_STATUS.OPEN;
   const busy = lifecycleBusy(state);
@@ -732,7 +744,7 @@ function bottomBarHTML(combat, state) {
   const layout = resolvedPhaseBarLayoutNow();
   const phaseScale = currentPhaseBarScalePercent() / 100;
   const progress = compactProgressText(combat, state);
-  const dc = state.phase === PHASES.INITIATIVE ? ` · DC ${state.enemyDC}` : "";
+  const dc = state.phase === PHASES.INITIATIVE ? ` · ${escapeHTML(t("NDI.Dock.DC", { dc: state.enemyDC }))}` : "";
   const progressBit = progress ? ` · ${progress}` : "";
   const reactionNote =
     state.phase === PHASES.ENEMY && layout === PHASE_BAR_LAYOUTS.FULL
@@ -742,9 +754,9 @@ function bottomBarHTML(combat, state) {
   if (layout === PHASE_BAR_LAYOUTS.COMPACT) {
     const playerControls = playerCompactControlsHTML(combat, state);
     const gmControls = game.user.isGM ? gmCompactControlsHTML(combat, state) : "";
-    return `<footer class="ndi-bottom-bar ndi-drag-handle is-compact" data-phase-layout="compact" style="--ndi-phase-bar-scale:${phaseScale}" title="Drag to move; double-click to reset">
+    return `<footer class="ndi-bottom-bar ndi-drag-handle is-compact" data-phase-layout="compact" style="--ndi-phase-bar-scale:${phaseScale}" title="${escapeHTML(t("NDI.Dock.DragHint"))}">
       <div class="ndi-compact-status" title="${escapeHTML(`${t("NDI.Phase." + (state.phase === PHASES.INITIATIVE ? "Initiative" : state.phase === PHASES.VANGUARD ? "Vanguard" : state.phase === PHASES.ENEMY ? "Enemy" : "Rearguard"))}`)}">
-        <span class="ndi-round-phase">R${state.round} · ${phaseLabel(state.phase)}${progressBit}${dc}</span>
+        <span class="ndi-round-phase">${escapeHTML(t("NDI.Dock.RoundShort", { round: state.round }))} · ${escapeHTML(phaseLabel(state.phase))}${progressBit}${dc}</span>
         ${phaseTimerHTML(state)}
         ${countdownPillHTML(state)}
       </div>
@@ -753,9 +765,9 @@ function bottomBarHTML(combat, state) {
     </footer>`;
   }
 
-  return `<footer class="ndi-bottom-bar ndi-drag-handle is-full" data-phase-layout="full" style="--ndi-phase-bar-scale:${phaseScale}" title="Drag to move; double-click to reset">
+  return `<footer class="ndi-bottom-bar ndi-drag-handle is-full" data-phase-layout="full" style="--ndi-phase-bar-scale:${phaseScale}" title="${escapeHTML(t("NDI.Dock.DragHint"))}">
     <div class="ndi-status-row">
-      <div class="ndi-round-phase">Round ${state.round} · ${phaseLabel(state.phase)} Phase${dc}</div>
+      <div class="ndi-round-phase">${escapeHTML(t("NDI.Dock.RoundPhase", { round: state.round, phase: phaseLabel(state.phase) }))}${dc}</div>
       ${phaseTimerHTML(state)}
       ${countdownPillHTML(state)}
     </div>
@@ -778,7 +790,7 @@ function gmControlsHTML(combat, state) {
 
   const lifecycle = state.lifecycle;
   const progress = lifecycle
-    ? lifecycleProgress(lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) })
+    ? lifecycleProgress(lifecycle, { combatantIds: displayCombatantIds(combat) })
     : null;
   const phaseComplete = lifecycle?.status === LIFECYCLE_STATUS.COMPLETE || progress?.complete;
   const open = lifecycle?.status === LIFECYCLE_STATUS.OPEN;
@@ -892,29 +904,25 @@ function playerActiveControlsHTML(combat, state) {
   </div>`;
 }
 
+const SUGGESTED_SKILLS = [
+  "perception", "acrobatics", "arcana", "athletics", "crafting", "deception", "diplomacy",
+  "intimidation", "medicine", "nature", "occultism", "performance", "religion", "society",
+  "stealth", "survival", "thievery",
+];
+
+/** Skill name in the user's language, from PF2e's own skill labels. */
+function skillLabel(slug) {
+  const key = slug === "perception"
+    ? "PF2E.PerceptionLabel"
+    : CONFIG?.PF2E?.skills?.[slug]?.label ?? CONFIG?.PF2E?.skillList?.[slug];
+  const text = key ? game.i18n.localize(key) : "";
+  return text && text !== key ? text : slug.charAt(0).toUpperCase() + slug.slice(1);
+}
+
 function skillOptionsHTML(selected) {
-  const skills = [
-    ["last-used", "Last Used / Character Default"],
-    ["perception", "Perception"],
-    ["acrobatics", "Acrobatics"],
-    ["arcana", "Arcana"],
-    ["athletics", "Athletics"],
-    ["crafting", "Crafting"],
-    ["deception", "Deception"],
-    ["diplomacy", "Diplomacy"],
-    ["intimidation", "Intimidation"],
-    ["medicine", "Medicine"],
-    ["nature", "Nature"],
-    ["occultism", "Occultism"],
-    ["performance", "Performance"],
-    ["religion", "Religion"],
-    ["society", "Society"],
-    ["stealth", "Stealth"],
-    ["survival", "Survival"],
-    ["thievery", "Thievery"],
-  ];
+  const skills = [["last-used", t("NDI.Skill.LastUsed")], ...SUGGESTED_SKILLS.map((slug) => [slug, skillLabel(slug)])];
   return skills
-    .map(([slug, label]) => `<option value="${slug}" ${selected === slug ? "selected" : ""}>${label}</option>`)
+    .map(([slug, label]) => `<option value="${slug}" ${selected === slug ? "selected" : ""}>${escapeHTML(label)}</option>`)
     .join("");
 }
 
@@ -1042,7 +1050,7 @@ function incompletePhaseNames(combat, state) {
   if (!state.lifecycle) return [];
   const names = [];
   const remaining = lifecycleProgress(state.lifecycle, {
-    combatantIds: [...combat.combatants].map((c) => c.id),
+    combatantIds: displayCombatantIds(combat),
   }).remaining;
   const ends = endCandidates(state.lifecycle);
   const ids = [...new Set([...remaining, ...ends])];
@@ -1408,6 +1416,18 @@ function notifyFallback(html) {
 }
 
 function bindDockEvents(root, combat, state) {
+  // Listeners are bound once per root and read these bindings, so a root that
+  // is patched in place only needs its combat/state refreshed.
+  if (root.__ndiSetContext) {
+    root.__ndiSetContext(combat, state);
+    return;
+  }
+  root.__ndiSetContext = (nextCombat, nextState) => {
+    combat = nextCombat;
+    state = nextState;
+  };
+  bindPortraitFallback(root);
+
   const setPortraitTokenHover = (combatantId, hovered) => {
     const combatant = getCombatant(combat, combatantId);
     const token = combatant?.token?.object ?? canvas?.tokens?.get?.(combatant?.tokenId);
@@ -1530,7 +1550,7 @@ function bindDockEvents(root, combat, state) {
           isLifecyclePhase(state.phase) &&
           state.lifecycle &&
           !phaseAdvanceReady(state.lifecycle, {
-            combatantIds: [...combat.combatants].map((c) => c.id),
+            combatantIds: displayCombatantIds(combat),
           })
         ) {
           const choice = await incompletePhaseGuardDialog(combat, state);
@@ -1550,7 +1570,7 @@ function bindDockEvents(root, combat, state) {
       }
       case "force-advance": {
         const progress = state.lifecycle
-          ? lifecycleProgress(state.lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) })
+          ? lifecycleProgress(state.lifecycle, { combatantIds: displayCombatantIds(combat) })
           : { remaining: [] };
         const ok = await confirmNelTempoAction({
           title: t("NDI.Control.ForceAdvance"),
@@ -1683,10 +1703,12 @@ function bindDockEvents(root, combat, state) {
     }
   });
 
-  const dcInput = root.querySelector('[data-action="dc"]');
-  dcInput?.addEventListener("change", () => requestAction(REQUESTS.SET_DC, { dc: dcInput.value }));
-  const skillSelect = root.querySelector('[data-action="suggested-skill"]');
-  skillSelect?.addEventListener("change", () => requestAction(REQUESTS.SET_SKILL, { skill: skillSelect.value }));
+  // Delegated: the DC / skill controls may be patched in after binding.
+  root.addEventListener("change", (event) => {
+    const field = event.target;
+    if (field?.matches?.('[data-action="dc"]')) void requestAction(REQUESTS.SET_DC, { dc: field.value });
+    else if (field?.matches?.('[data-action="suggested-skill"]')) void requestAction(REQUESTS.SET_SKILL, { skill: field.value });
+  });
 }
 
 /**
@@ -1836,11 +1858,14 @@ function sidebarLaneGroups(combat, state) {
   const groups = { [PHASES.VANGUARD]: [], [PHASES.ENEMY]: [], [PHASES.REARGUARD]: [] };
   const order = new Map();
   let index = 0;
-  for (const combatant of combat.combatants) {
+  for (const combatant of visibleCombatants(combat)) {
     order.set(combatant.id, index++);
     if (isUnavailable(combatant)) continue;
     const lane = combatantPhase(state, combatant.id, combatantSide(combatant));
-    groups[lane]?.push(combatant);
+    // Unrolled party in an acting phase is placed in Rearguard by the GM's
+    // client; show them there meanwhile rather than nowhere.
+    const shown = lane === PLACEMENTS.PENDING && state.phase !== PHASES.INITIATIVE ? PHASES.REARGUARD : lane;
+    groups[shown]?.push(combatant);
   }
   const byResult = (a, b) => {
     const ta = Number(resultForCurrentRound(state, a.id)?.total);
@@ -1959,7 +1984,7 @@ function sidebarCardHTML(combatant, lane, state, previousSlides) {
   return `<article class="${classes}" data-combatant-id="${combatant.id}" data-slide="${previous}" data-target-slide="${slide}">
     <button type="button" class="ndi-side-card-main" data-action="activate-portrait" data-combatant-id="${combatant.id}" title="${escapeHTML(tip)}" aria-label="${escapeHTML(`${name}: ${status}`)}">
       <span class="ndi-side-frame">
-        <img src="${escapeHTML(portraitFor(combatant))}" alt="" draggable="false" onerror="this.onerror=null;this.src='icons/svg/mystery-man.svg'">
+        <img src="${escapeHTML(portraitSrc(portraitFor(combatant)))}" alt="" draggable="false">
         <span class="ndi-side-name">${escapeHTML(name)}</span>
         ${resultBadge}
         ${endedBadge}
@@ -1976,7 +2001,7 @@ function sidebarSectionHTML({ lane, icon, key }, combatants, combat, state, prev
   const acting = state.phase === lane;
   let progress = "";
   if (acting && state.lifecycle) {
-    const p = lifecycleProgress(state.lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) });
+    const p = lifecycleProgress(state.lifecycle, { combatantIds: displayCombatantIds(combat) });
     progress = `<span class="ndi-side-progress">${p.ended}/${p.total}</span>${phaseTimerHTML(state)}`;
   }
   const cards = combatants.length
@@ -1998,7 +2023,7 @@ function sidebarPhaseButtonHTML(combat, state) {
   const label = `${t("NDI.Control.NextPhase")}: ${phaseLabel(nextPhase(state.phase))}`;
   if (isLifecyclePhase(state.phase) && lifecycle) {
     if (busy) return "";
-    const progress = lifecycleProgress(lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) });
+    const progress = lifecycleProgress(lifecycle, { combatantIds: displayCombatantIds(combat) });
     const complete = lifecycle.status === LIFECYCLE_STATUS.COMPLETE || progress.complete;
     if (complete) return sidebarIconButton({ action: "advance-phase", icon: "fa-forward-step", label, classes: "is-primary" });
     // Incomplete: still offered — the guard dialog (when enabled) asks how to finish the phase.
@@ -2093,7 +2118,7 @@ function sidebarStageCardHTML(combatant, state) {
   return `<article class="${portraitClasses(combatant, state, "ndi-side-card")} ndi-stage-card" data-combatant-id="${combatant.id}">
     <button type="button" class="ndi-side-card-main" data-action="activate-portrait" data-combatant-id="${combatant.id}" title="${escapeHTML(tip)}" aria-label="${escapeHTML(`${name}: ${status}`)}">
       <span class="ndi-side-frame">
-        <img src="${escapeHTML(portraitFor(combatant))}" alt="" draggable="false" onerror="this.onerror=null;this.src='icons/svg/mystery-man.svg'">
+        <img src="${escapeHTML(portraitSrc(portraitFor(combatant)))}" alt="" draggable="false">
         <span class="ndi-side-name">${escapeHTML(name)}</span>
       </span>
     </button>
@@ -2128,7 +2153,7 @@ function sidebarInitiativeStageHTML(combat, combatants, state) {
     <header class="ndi-side-header ndi-stage-header ndi-drag-handle" title="${escapeHTML(t("NDI.Sidebar.DragHint"))}">
       <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
       <span>${escapeHTML(t("NDI.Sidebar.AwaitingRoll"))}</span>
-      <span class="ndi-side-progress">${escapeHTML(t("NDI.Sidebar.Round", { round: state.round }))} · DC ${state.enemyDC}</span>
+      <span class="ndi-side-progress">${escapeHTML(t("NDI.Sidebar.Round", { round: state.round }))} · ${escapeHTML(t("NDI.Dock.DC", { dc: state.enemyDC }))}</span>
     </header>
     <div class="ndi-stage-cards">${cards}</div>
     ${controls}
@@ -2155,62 +2180,118 @@ function resetSidebarPosition(root) {
     : "";
 }
 
-function mountSidebar(combat, state, snapshot) {
-  const groups = sidebarLaneGroups(combat, state);
-  const root = document.createElement("section");
-  root.id = SIDEBAR_ID;
-  root.setAttribute("aria-label", t("NDI.Sidebar.Label"));
-  root.dataset.phase = state.phase;
+function sidebarDensity(groups) {
   const count = Object.values(groups).reduce((sum, list) => sum + list.length, 0);
   // Shrink cards gently once the column gets long so it fits without scrolling.
-  const density = Math.max(0.62, Math.min(1, 10 / Math.max(count, 1)));
-  root.style.setProperty("--ndi-portrait-size", `${currentPortraitSize()}px`);
-  root.style.setProperty("--ndi-portrait-scale", String(currentPortraitScalePercent() / 100));
-  root.style.setProperty("--ndi-side-density", String(density));
+  return Math.max(0.62, Math.min(1, 10 / Math.max(count, 1)));
+}
 
+function sidebarInnerHTML(combat, state, groups, slides) {
   const sections = SIDEBAR_LANES
-    .map((meta) => sidebarSectionHTML(meta, groups[meta.lane], combat, state, snapshot?.slides))
+    .map((meta) => sidebarSectionHTML(meta, groups[meta.lane], combat, state, slides))
     .join("");
-  root.innerHTML = `<div class="ndi-side-grip ndi-drag-handle" title="${escapeHTML(t("NDI.Sidebar.DragHint"))}">
+  return `<div class="ndi-side-grip ndi-drag-handle" title="${escapeHTML(t("NDI.Sidebar.DragHint"))}">
       <i class="fa-solid fa-grip-lines" aria-hidden="true"></i>
     </div>
     <div class="ndi-side-sections">${sections}</div>
     ${sidebarFooterHTML(combat, state)}`;
-  mountInterfaceElement(root);
-  resetSidebarPosition(root);
-  restoreDockPosition(root, SIDEBAR_DRAG_KEY);
-  enableDrag(root, { storageKey: SIDEBAR_DRAG_KEY, reset: resetSidebarPosition });
-  bindDockEvents(root, combat, state);
+}
 
-  const list = root.querySelector(".ndi-side-sections");
-  if (list && snapshot?.scrollTop) list.scrollTop = snapshot.scrollTop;
-
-  // Animate from each card's previous slide position to its new one.
+/** Animate each side card from its previous slide position to its new one. */
+function playSidebarSlides(root) {
   const cards = [...root.querySelectorAll(".ndi-side-card[data-target-slide]")];
-  if (cards.some((card) => card.dataset.slide !== card.dataset.targetSlide)) {
-    void root.offsetWidth;
-    requestAnimationFrame(() => {
-      for (const card of cards) card.dataset.slide = card.dataset.targetSlide;
-    });
+  if (!cards.some((card) => card.dataset.slide !== card.dataset.targetSlide)) return;
+  void root.offsetWidth;
+  requestAnimationFrame(() => {
+    for (const card of cards) card.dataset.slide = card.dataset.targetSlide;
+  });
+}
+
+/**
+ * Mount the side bar, or patch the mounted one in place (keeps unchanged cards,
+ * their images and hover state; changed slide positions animate via CSS).
+ */
+/** Set root attributes / CSS variables only when they differ (no no-op DOM writes). */
+function syncRootAttributes(root, attributes = {}, properties = {}) {
+  for (const [name, value] of Object.entries(attributes)) {
+    const text = String(value);
+    if (root.getAttribute(name) !== text) root.setAttribute(name, text);
   }
+  for (const [name, value] of Object.entries(properties)) {
+    const text = String(value);
+    if (root.style.getPropertyValue(name) !== text) root.style.setProperty(name, text);
+  }
+}
+
+function mountSidebar(combat, state, snapshot, existing = null) {
+  const groups = sidebarLaneGroups(combat, state);
+  const root = existing ?? document.createElement("section");
+  syncRootAttributes(root, {
+    id: SIDEBAR_ID,
+    "aria-label": t("NDI.Sidebar.Label"),
+    "data-phase": state.phase,
+    "data-combat-id": combat.id,
+  }, {
+    "--ndi-portrait-size": `${currentPortraitSize()}px`,
+    "--ndi-portrait-scale": currentPortraitScalePercent() / 100,
+    "--ndi-side-density": sidebarDensity(groups),
+  });
+  patchInnerHTML(root, sidebarInnerHTML(combat, state, groups, snapshot?.slides));
+
+  if (!existing) {
+    mountInterfaceElement(root);
+    resetSidebarPosition(root);
+    restoreDockPosition(root, SIDEBAR_DRAG_KEY);
+    enableDrag(root, { storageKey: SIDEBAR_DRAG_KEY, reset: resetSidebarPosition });
+    const list = root.querySelector(".ndi-side-sections");
+    if (list && snapshot?.scrollTop) list.scrollTop = snapshot.scrollTop;
+  }
+  bindDockEvents(root, combat, state);
+  playSidebarSlides(root);
   return root;
 }
 
-export function renderDock() {
+function releaseOverflowCloserIfIdle() {
+  if (!overflowMenuCloser) return;
+  if (document.querySelector(".ndi-overflow-menu:not([hidden])")) return;
+  document.removeEventListener("pointerdown", overflowMenuCloser, true);
+  document.removeEventListener("keydown", overflowMenuCloser, true);
+  overflowMenuCloser = null;
+}
+
+/** Settings changes rebuild from scratch (position, scale and layout reset). */
+export function remountDock() {
+  renderDock({ remount: true });
+}
+
+/**
+ * Render NelTempo's on-screen UI. Hooks call this often; an already mounted
+ * panel is patched in place and untouched when nothing it shows has changed.
+ * Pass `{ remount: true }` to rebuild from scratch.
+ */
+export function renderDock(options = null) {
+  const remount = options?.remount === true;
   stopActivationTimerTicker();
   const sidebarSnapshot = captureSidebarSnapshot();
-  document.getElementById(DOCK_ID)?.remove();
-  document.getElementById(SIDEBAR_ID)?.remove();
+  let sidebarEl = document.getElementById(SIDEBAR_ID);
+  let dockEl = document.getElementById(DOCK_ID);
   document.getElementById(LAUNCHER_ID)?.remove();
-  if (overflowMenuCloser) {
-    document.removeEventListener("pointerdown", overflowMenuCloser, true);
-    document.removeEventListener("keydown", overflowMenuCloser, true);
-    overflowMenuCloser = null;
+  if (remount) {
+    sidebarEl?.remove();
+    dockEl?.remove();
+    sidebarEl = null;
+    dockEl = null;
   }
+  const dropPanels = () => {
+    sidebarEl?.remove();
+    dockEl?.remove();
+    releaseOverflowCloserIfIdle();
+  };
 
   const combat = getCombat();
   // Never remount against a deleted/zombie Combat that still sits on game.combat.
   if (combat && !game.combats?.get?.(combat.id)) {
+    dropPanels();
     document.querySelectorAll(`.${MODAL_CLASS}`).forEach((element) => element.remove());
     openPromptIds.clear();
     syncNativeCombatTracker(false);
@@ -2223,46 +2304,66 @@ export function renderDock() {
     openPromptIds.clear();
   }
   if (!combat || !state?.enabled) {
+    dropPanels();
     createLauncher();
     return;
   }
 
   const layout = currentDockLayout();
+  // Panels are only reused for the same combat; another combat starts fresh.
+  const reusable = (element) => (element?.dataset.combatId === combat.id ? element : null);
   if (layout === DOCK_LAYOUTS.SIDEBAR) {
-    mountSidebar(combat, state, sidebarSnapshot);
-    // The Initiative phase keeps the roll staging panel; every acting phase is side bar only.
-    if (state.phase !== PHASES.INITIATIVE) {
-      syncActivationTimerTicker(document);
-      updateOpenPromptDC(state.enemyDC);
-      return;
-    }
+    const sidebar = mountSidebar(combat, state, sidebarSnapshot, reusable(sidebarEl));
+    if (sidebarEl && sidebar !== sidebarEl) sidebarEl.remove();
+  } else {
+    sidebarEl?.remove();
   }
 
+  // The Initiative phase keeps the roll staging panel; every acting phase is side bar only.
+  if (layout === DOCK_LAYOUTS.SIDEBAR && state.phase !== PHASES.INITIATIVE) {
+    dockEl?.remove();
+    releaseOverflowCloserIfIdle();
+    syncActivationTimerTicker(document);
+    updateOpenPromptDC(state.enemyDC);
+    return;
+  }
+
+  const mode = layout === DOCK_LAYOUTS.SIDEBAR ? "stage" : "carousel";
+  const existing = reusable(dockEl)?.dataset.renderMode === mode ? dockEl : null;
+  if (dockEl && !existing) dockEl.remove();
+
   const combatants = phaseCombatants(combat, state);
-  const root = document.createElement("section");
-  root.id = DOCK_ID;
-  const portraitScale = currentPortraitScalePercent() / 100;
-  const phaseBarScale = currentPhaseBarScalePercent() / 100;
-  root.style.setProperty("--ndi-portrait-size", `${currentPortraitSize()}px`);
-  root.style.setProperty("--ndi-portrait-scale", String(portraitScale));
-  root.style.setProperty("--ndi-phase-bar-scale", String(phaseBarScale));
-  root.style.setProperty("--ndi-max-width", `${game.settings.get(MODULE_ID, SETTINGS.MAX_WIDTH)}vw`);
-  root.dataset.portraitScale = String(currentPortraitScalePercent());
-  root.dataset.phaseBarScale = String(currentPhaseBarScalePercent());
-  root.dataset.phaseBarLayout = resolvedPhaseBarLayoutNow();
-  root.style.top = `${game.settings.get(MODULE_ID, SETTINGS.VERTICAL_OFFSET)}px`;
+  const root = existing ?? document.createElement("section");
+  syncRootAttributes(root, {
+    id: DOCK_ID,
+    "data-render-mode": mode,
+    "data-combat-id": combat.id,
+    "data-portrait-scale": currentPortraitScalePercent(),
+    "data-phase-bar-scale": currentPhaseBarScalePercent(),
+    "data-phase-bar-layout": resolvedPhaseBarLayoutNow(),
+  }, {
+    "--ndi-portrait-size": `${currentPortraitSize()}px`,
+    "--ndi-portrait-scale": currentPortraitScalePercent() / 100,
+    "--ndi-phase-bar-scale": currentPhaseBarScalePercent() / 100,
+    "--ndi-max-width": `${game.settings.get(MODULE_ID, SETTINGS.MAX_WIDTH)}vw`,
+  });
   // Do not use Chromium zoom on the dock root — it shrinks all hit targets. Portrait visuals scale via CSS vars.
   // Never set an inline z-index — CSS interface-layer variable owns stacking.
-  if (layout === DOCK_LAYOUTS.SIDEBAR) {
-    root.classList.add("is-sidebar-stage");
-    root.innerHTML = sidebarInitiativeStageHTML(combat, combatants, state);
-  } else {
-    root.innerHTML = `${portraitStageHTML(combatants, state)}${bottomBarHTML(combat, state)}`;
+  if (root.classList.contains("is-sidebar-stage") !== (mode === "stage")) root.classList.toggle("is-sidebar-stage", mode === "stage");
+  patchInnerHTML(
+    root,
+    mode === "stage"
+      ? sidebarInitiativeStageHTML(combat, combatants, state)
+      : `${portraitStageHTML(combatants, state)}${bottomBarHTML(combat, state)}`,
+  );
+  if (!existing) {
+    root.style.top = `${game.settings.get(MODULE_ID, SETTINGS.VERTICAL_OFFSET)}px`;
+    mountInterfaceElement(root);
+    restoreDockPosition(root);
+    enableDrag(root);
   }
-  mountInterfaceElement(root);
-  restoreDockPosition(root);
-  enableDrag(root);
   bindDockEvents(root, combat, state);
+  releaseOverflowCloserIfIdle();
   syncActivationTimerTicker(document);
   updateOpenPromptDC(state.enemyDC);
 }
@@ -2331,17 +2432,17 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
   modal.className = `${MODAL_CLASS} ndi-modal-backdrop`;
   modal.dataset.promptKey = promptKey;
   modal.innerHTML = `<form class="ndi-modal-card">
-      <header><i class="fa-solid fa-dice-d20"></i> Initiative Check</header>
+      <header><i class="fa-solid fa-dice-d20"></i> ${escapeHTML(t("NDI.Prompt.Title"))}</header>
       <img src="${escapeHTML(portraitFor(combatant))}" alt="${escapeHTML(combatantName(combatant))}">
       <h3>${escapeHTML(combatantName(combatant))}</h3>
-      <p>Round ${effectiveRound} · Enemy Initiative DC <strong class="ndi-prompt-dc">${effectiveDC}</strong></p>
-      <label>Initiative skill
+      <p>${t("NDI.Prompt.RoundDC", { round: Number(effectiveRound), dc: `<strong class="ndi-prompt-dc">${Number(effectiveDC)}</strong>` })}</p>
+      <label>${escapeHTML(t("NDI.Prompt.Skill"))}
         <select name="skill">${options}</select>
       </label>
-      <p class="ndi-modal-help">Choose the skill that fits the current situation. The normal PF2e modifier dialog opens next.</p>
+      <p class="ndi-modal-help">${escapeHTML(t("NDI.Prompt.Help"))}</p>
       <footer>
-        <button type="button" data-modal-action="cancel">Later</button>
-        <button type="submit" class="ndi-primary"><i class="fa-solid fa-dice-d20"></i> Roll Initiative</button>
+        <button type="button" data-modal-action="cancel">${escapeHTML(t("NDI.Prompt.Later"))}</button>
+        <button type="submit" class="ndi-primary"><i class="fa-solid fa-dice-d20"></i> ${escapeHTML(t("NDI.Prompt.Roll"))}</button>
       </footer>
     </form>`;
   document.body.append(modal);
@@ -2371,7 +2472,7 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
       }
       const placement = phaseForResult(result.total, rollDC);
       ui.notifications.info(
-        `${combatantName(combatant)} rolled ${result.total}: ${phaseLabel(placement)}.`,
+        t("NDI.Prompt.Rolled", { name: combatantName(combatant), total: result.total, phase: phaseLabel(placement) }),
       );
       await requestAction(REQUESTS.SUBMIT_ROLL, {
         combatantId: combatant.id,
@@ -2382,7 +2483,7 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
       });
     } catch (error) {
       console.error(`${MODULE_ID} | Initiative prompt failed`, error);
-      ui.notifications.error(error.message ?? "Initiative roll failed.");
+      ui.notifications.error(error.message ?? t("NDI.Prompt.RollFailed"));
       void openInitiativePrompt(combatantId, reopenData);
     }
   });
