@@ -964,6 +964,27 @@ export async function reconcileLateArrivals(combat = getCombat(), { reason = "la
   });
 }
 
+/** Drop the "reaction used" marks for these combatants. */
+export function withReactionsRestored(reactionsUsed, combatantIds) {
+  const next = { ...(reactionsUsed ?? {}) };
+  for (const id of combatantIds ?? []) delete next[String(id)];
+  return next;
+}
+
+/** Owner or GM marks a combatant's reaction as used / ready. */
+async function toggleReaction(combat, state, payload, requestUser) {
+  const combatant = getCombatant(combat, payload.combatantId);
+  if (!combatant) throw new Error(localize("NDI.Error.CannotAct"));
+  if (!requestUser.isGM && !userCanOwnCombatant(requestUser, combatant)) {
+    throw new Error(localize("NDI.Error.NotOwner"));
+  }
+  const reactionsUsed = { ...(state.reactionsUsed ?? {}) };
+  const used = payload.used ?? !reactionsUsed[combatant.id];
+  if (used) reactionsUsed[combatant.id] = true;
+  else delete reactionsUsed[combatant.id];
+  await persistState(combat, { ...state, reactionsUsed }, "reaction-toggle");
+}
+
 async function enterLifecyclePhase(combat, state, targetPhase) {
   // Anyone still unrolled acts in Rearguard rather than silently skipping the round.
   const late = placeLateArrivals({ ...state, phase: targetPhase }, lateArrivalDescriptors(combat), { joinOpenPhase: false });
@@ -990,6 +1011,8 @@ async function enterLifecyclePhase(combat, state, targetPhase) {
   });
   next.lifecycle = lifecycle;
   next.lifecycle.status = LIFECYCLE_STATUS.PREPARING;
+  // Start of turn: everyone acting in this phase gets their reaction back.
+  next.reactionsUsed = withReactionsRestored(next.reactionsUsed, roster);
   if (targetPhase === PHASES.REARGUARD) {
     next = hydrateDelayedTurns(next);
   }
@@ -2833,6 +2856,8 @@ async function dispatchGMRequest(payload) {
       return await timingClearOverride(combat, state, payload, requestUser);
     case REQUESTS.TIMING_RECONCILE:
       return await timingReconcileRequest(combat, state, requestUser);
+    case REQUESTS.REACTION_TOGGLE:
+      return await toggleReaction(combat, state, payload, requestUser);
     case REQUESTS.PLACEMENT_APPLY:
       return await placementApply(combat, state, payload, requestUser);
     case REQUESTS.PLACEMENT_QUEUE:

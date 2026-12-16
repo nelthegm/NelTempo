@@ -73,6 +73,7 @@ export function createState({ round = 1, enemyDC = 10, suggestedSkill = "percept
     results: {},
     acted: {},
     delayed: {},
+    reactionsUsed: {},
     lastSkills: {},
     shields: {},
     /** Active phase lifecycle record, or null during Initiative / idle. */
@@ -229,6 +230,7 @@ export function normalizeState(state, { combatantIds = null, includeHistory = tr
     results: {},
     acted: {},
     delayed: {},
+    reactionsUsed: {},
     lastSkills: {},
     shields: {},
     lifecycle: null,
@@ -253,6 +255,11 @@ export function normalizeState(state, { combatantIds = null, includeHistory = tr
   for (const [combatantId, acted] of Object.entries(source.acted ?? {})) {
     if (idSet && !idSet.has(String(combatantId))) continue;
     if (acted) next.acted[String(combatantId)] = true;
+  }
+
+  for (const [combatantId, used] of Object.entries(source.reactionsUsed ?? {})) {
+    if (idSet && !idSet.has(String(combatantId))) continue;
+    if (used) next.reactionsUsed[String(combatantId)] = true;
   }
 
   for (const [combatantId, delayed] of Object.entries(source.delayed ?? {})) {

@@ -1,6 +1,8 @@
 /**
  * Carousel layout: horizontal portrait dock, Initiative zones and the phase bar.
  */
+import { portraitStatusEnabled, portraitStatusStripHTML, reactionPipHTML } from "./portrait-status.js";
+import { shouldGlowYourTurn } from "./turn-cue.js";
 import { PHASE_BAR_LAYOUTS } from "./constants.js";
 import {
   canEndTurn,
@@ -186,7 +188,15 @@ function portraitHTML(combatant, state) {
     ? t("NDI.Portrait.ActivateAndEditTip")
     : t("NDI.Portrait.ActivateToken");
 
-  return `<article class="${portraitClasses(combatant, state)}" data-combatant-id="${combatant.id}">
+  // Status belongs to the combat phases; the Initiative staging cards stay clean.
+  const showStatus = portraitStatusEnabled() && isLifecyclePhase(state.phase);
+  const statusStrip = showStatus ? portraitStatusStripHTML(combatant) : "";
+  const reactionPip = showStatus
+    ? reactionPipHTML(combatant, state, { canToggle: userCanOwnCombatant(game.user, combatant) })
+    : "";
+  const glow = shouldGlowYourTurn(combatant, state) ? " is-your-turn" : "";
+
+  return `<article class="${portraitClasses(combatant, state)}${glow}" data-combatant-id="${combatant.id}">
     <button type="button" class="ndi-portrait-main" data-action="activate-portrait" data-combatant-id="${combatant.id}" title="${escapeHTML(portraitTip)}" aria-label="${escapeHTML(portraitTip)}">
       <span class="ndi-image-wrap">
         <img src="${escapeHTML(portraitSrc(portraitFor(combatant)))}" alt="${escapeHTML(combatantName(combatant))}" draggable="false">
@@ -195,11 +205,13 @@ function portraitHTML(combatant, state) {
         ${lifecyclePip}
         ${timingBadge}
         ${isLocallyControlledCombatant(combatant) ? `<span class="ndi-token-selected" title="${escapeHTML(t("NDI.Portrait.TokenSelected"))}" aria-label="${escapeHTML(t("NDI.Portrait.TokenSelected"))}"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></span>` : ""}
+        ${statusStrip}
       </span>
       ${activationTimer}
       <span class="ndi-name">${escapeHTML(combatantName(combatant))}</span>
       <span class="ndi-status">${escapeHTML(statusFor(combatant, state))}</span>
     </button>
+    ${reactionPip}
     <span class="ndi-card-actions">${rollButton}${delayButton}${gmCorrect}${placementEdit}</span>
     <div class="ndi-turn-controls">${turnControls}${gmTiming}${placementHint}</div>
   </article>`;

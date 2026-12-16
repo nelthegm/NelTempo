@@ -287,6 +287,10 @@ function bindDockEvents(root, combat, state) {
           expectedPhaseInstanceId: state.lifecycle?.phaseInstanceId,
         });
         break;
+      case "toggle-reaction":
+        event.stopPropagation();
+        await requestAction(REQUESTS.REACTION_TOGGLE, { combatantId });
+        break;
       case "delay":
         if (target.disabled) break;
         event.stopPropagation();

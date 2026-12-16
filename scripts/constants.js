@@ -16,6 +16,10 @@ export const SETTINGS = Object.freeze({
   AUTO_ADVANCE_PHASES: "autoAdvancePhases",
   /** World: individual (per activation) | phase (one stopwatch per phase). */
   TIMING_MODE: "activationTimingMode",
+  PHASE_BANNERS: "phaseBanners",
+  TURN_CUE: "turnCue",
+  PORTRAIT_STATUS: "portraitStatus",
+  ENEMY_HEALTH: "enemyHealthForPlayers",
   /** Enforce Grabbed/Restrained/Confused timing restrictions */
   ENFORCE_CONDITION_TIMING: "enforceConditionTiming",
   /** World: observe real-world time spent in canonical NelTempo activations. */
@@ -55,6 +59,19 @@ export const PHASE_BAR_LAYOUTS = Object.freeze({
   AUTO: "auto",
   COMPACT: "compact",
   FULL: "full",
+});
+
+export const TURN_CUES = Object.freeze({
+  OFF: "off",
+  GLOW: "glow",
+  GLOW_SOUND: "glow-sound",
+});
+
+/** How much of an enemy's health players see on portraits. */
+export const ENEMY_HEALTH_MODES = Object.freeze({
+  HIDDEN: "hidden",
+  VAGUE: "vague",
+  EXACT: "exact",
 });
 
 export const DOCK_LAYOUTS = Object.freeze({
@@ -128,6 +145,7 @@ export const REQUESTS = Object.freeze({
   TIMING_CLEAR_OVERRIDE: "timing-clear-override",
   TIMING_RECONCILE: "timing-reconcile",
   PLACEMENT_APPLY: "placement-apply",
+  REACTION_TOGGLE: "reaction-toggle",
   PLACEMENT_QUEUE: "placement-queue",
   PLACEMENT_CANCEL_QUEUE: "placement-cancel-queue",
   COUNTDOWN_SET: "countdown-set",

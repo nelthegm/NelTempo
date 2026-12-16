@@ -1,4 +1,4 @@
-import { AUTO_ADVANCE, DOCK_LAYOUTS, TIMING_MODES, MODULE_ID, MODULE_TITLE, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS, SOCKET_NAME } from "./constants.js";
+import { AUTO_ADVANCE, DOCK_LAYOUTS, ENEMY_HEALTH_MODES, TIMING_MODES, TURN_CUES, MODULE_ID, MODULE_TITLE, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS, SOCKET_NAME } from "./constants.js";
 import {
   handleActivationTrackingSettingChanged,
   reconcileActivationTimingAfterCombatantDeletion,
@@ -27,6 +27,9 @@ import {
   endCurrentTurnFromKeybinding,
 } from "./ui.js";
 import { debug, getCombat, getState } from "./utils.js";
+import { primeCombatEvents, trackCombatEvents } from "./events.js";
+import { registerPhaseBanners } from "./banners.js";
+import { registerTurnCue } from "./turn-cue.js";
 
 function registerSettings() {
   game.settings.register(MODULE_ID, SETTINGS.PORTRAIT_SIZE, {
@@ -128,6 +131,57 @@ function registerSettings() {
     type: Boolean,
     default: true,
     restricted: true,
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.PHASE_BANNERS, {
+    name: "NDI.Setting.PhaseBanners.Name",
+    hint: "NDI.Setting.PhaseBanners.Hint",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.TURN_CUE, {
+    name: "NDI.Setting.TurnCue.Name",
+    hint: "NDI.Setting.TurnCue.Hint",
+    scope: "client",
+    config: true,
+    type: String,
+    choices: {
+      [TURN_CUES.GLOW_SOUND]: "NDI.Setting.TurnCue.GlowSound",
+      [TURN_CUES.GLOW]: "NDI.Setting.TurnCue.Glow",
+      [TURN_CUES.OFF]: "NDI.Setting.TurnCue.Off",
+    },
+    default: TURN_CUES.GLOW_SOUND,
+    onChange: remountDock,
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.PORTRAIT_STATUS, {
+    name: "NDI.Setting.PortraitStatus.Name",
+    hint: "NDI.Setting.PortraitStatus.Hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    restricted: true,
+    onChange: remountDock,
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.ENEMY_HEALTH, {
+    name: "NDI.Setting.EnemyHealth.Name",
+    hint: "NDI.Setting.EnemyHealth.Hint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      [ENEMY_HEALTH_MODES.VAGUE]: "NDI.Setting.EnemyHealth.Vague",
+      [ENEMY_HEALTH_MODES.HIDDEN]: "NDI.Setting.EnemyHealth.Hidden",
+      [ENEMY_HEALTH_MODES.EXACT]: "NDI.Setting.EnemyHealth.Exact",
+    },
+    default: ENEMY_HEALTH_MODES.VAGUE,
+    restricted: true,
+    onChange: remountDock,
   });
 
   game.settings.register(MODULE_ID, SETTINGS.AUTO_ADVANCE_PHASES, {
@@ -384,6 +438,12 @@ Hooks.once("ready", () => {
   });
 
   game.socket.on(SOCKET_NAME, socketHandler);
+
+  // Client-side events (phase banners, your-turn cue, integrations). Prime
+  // first so a reload doesn't replay announcements for the current phase.
+  for (const combat of game.combats ?? []) primeCombatEvents(combat);
+  registerPhaseBanners();
+  registerTurnCue();
   Hooks.on(`${MODULE_ID}.showPrompt`, handleInitiativePrompt);
 
   game.dynamicInitiative = Object.freeze({
@@ -431,6 +491,7 @@ for (const hook of [
   "updateCombatant",
   "deleteCombatant",
   "updateUser",
+  "updateActor",
 ]) {
   Hooks.on(hook, () => queueMicrotask(renderDock));
 }
@@ -443,7 +504,8 @@ Hooks.on("createCombatant", (combatant) => {
   });
 });
 
-Hooks.on("deleteCombat", () => {
+Hooks.on("deleteCombat", (combat) => {
+  trackCombatEvents(combat, { deleted: true });
   removeUI();
   // Beat any updateCombat/deleteCombatant microtasks that could remount a stale dock.
   queueMicrotask(removeUI);
@@ -457,7 +519,11 @@ Hooks.on("createItem", (item, options) => {
   void registerRaisedShield(item);
   void reconcileSourceLinkedItem(item, options);
   queueConditionTimingReconcile(item);
+  queueMicrotask(renderDock);
 });
+
+Hooks.on("createCombat", (combat) => primeCombatEvents(combat));
+Hooks.on("updateCombat", (combat) => trackCombatEvents(combat));
 Hooks.on("updateItem", (item, changes, options) => {
   if (!options?.[`${MODULE_ID}.shieldManagement`]) void registerRaisedShield(item);
   void reconcileSourceLinkedItem(item, options);

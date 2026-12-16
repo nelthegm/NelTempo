@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Phase banners:** a brief full-width banner ("VANGUARD", "ENEMY PHASE") on every client when a phase starts; only the phase that actually opens shows when auto-advance skips empty ones. Per-device **Phase Banners** setting.
+- **Your turn cue:** a player's own portrait glows while their phase is open and their turn isn't done, with a short core Foundry sound once per phase. Per-device **Your Turn Cue** setting (Glow and Sound / Glow only / Off); never for the GM.
+- **Portrait status:** health bars, condition icons and a reaction marker on side bar and carousel portraits. New **Enemy Health for Players** setting (Vague / Hidden / Exact); party health and the GM's view are always exact. The reaction marker is NelTempo's own: the owner or GM marks it used, and it resets when the combatant's phase opens.
+- **Events for other modules:** `neltempo.combatStarted`, `roundStarted`, `phaseStarted`, `turnClaimed`, `turnDelayed`, `turnEnded` and `combatEnded` hooks fire on every client, with payloads that respect what the viewer may see.
+- Portraits now refresh when an actor's health or conditions change.
+
 - **Per-device layout:** a new client setting, **Initiative Layout (This Device)**, lets each player or screen choose Carousel or Side Bar; "Use the GM's default" follows the world setting.
 - **Fits the map area:** the dock centres between the scene controls and Foundry's sidebar instead of on the whole window, so it no longer runs under the sidebar at 1280–1600 px wide, and it refits on window resize and sidebar collapse. During Initiative, Vanguard and Rearguard take only the width their cards need so Awaiting Roll cards are no longer squeezed.
 - **Small screens:** verified at Foundry's minimum of 1024×768 and at 1280×800. At 1024 px the three zones stay side by side (the panel was 589 px tall before; it's about 200 px now). Below 860 px they stack, with empty zones reduced to one line.

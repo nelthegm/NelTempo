@@ -108,6 +108,15 @@ Set **Initiative Layout** to **Side Bar** to replace the horizontal carousel wit
 - Double-click any portrait to move the camera to that token (a GM viewing another scene is taken to the token's scene).
 - Section colours: Vanguard green, Enemy red, Rearguard purple.
 
+### Phase banners, your-turn cue and portrait status
+
+- **Phase banners:** when a phase starts, a brief full-width banner sweeps across the screen ("ROUND 2 · VANGUARD", "ENEMY PHASE"). If auto-advance skips an empty phase, only the phase that actually opens gets a banner. Turn it off per device with **Phase Banners**.
+- **Your turn cue:** when a phase opens with one of a player's characters in it, that portrait glows until the turn is done, and a short sound plays once. **Your Turn Cue** (per device) chooses Glow and Sound, Glow only, or Off. The GM never gets the cue.
+- **Portrait status** (world setting, on by default):
+  - A slim **health bar** along the bottom of each portrait. The GM sees exact health for everyone, and players see exact health for the party. For enemies, players see whatever **Enemy Health for Players** allows: Vague (Unhurt, Hurt, Bloodied at half or less, Critical at a quarter or less), Hidden or Exact. A vague bar snaps to its tier, so it gives away nothing the label doesn't.
+  - Up to four **condition icons** (with values, e.g. Frightened 2); more collapse into "+N".
+  - A **reaction marker**: teal when the reaction is ready, grey once used. The owner or GM clicks it to mark the reaction spent. It comes back when that combatant's phase opens, which is their start of turn in NelTempo. PF2e itself doesn't track reactions.
+
 ### What players see
 
 - Combatants hidden from the combat tracker are not shown to players at all.
@@ -269,6 +278,8 @@ in the Side Bar layout:
 - claim, Delay, GM Undo and End Turn
 - auto-advance through Enemy and Rearguard to round 2
 - the player never sees hidden or unrevealed enemies
+- the player gets the phase banners, the event hooks and their own turn glow
+- portrait health, conditions and reactions, including vague enemy health and the reaction reset, in both layouts
 - both layouts fit at 1024×768 and 1280×800
 - End Combat closes the player's UI and posts the timing summary
 - no NelTempo errors on either client
@@ -323,6 +334,28 @@ game.dynamicInitiative.phase("initiative");
 game.dynamicInitiative.undo();
 game.dynamicInitiative.end();
 ```
+
+### Events for other modules
+
+Every client (GM and players) fires these Foundry hooks as NelTempo's state changes, so other modules can react (camera moves, turn markers, cinematics) without reaching into NelTempo's internals:
+
+| Hook | When |
+| --- | --- |
+| `neltempo.combatStarted` | NelTempo starts on a combat |
+| `neltempo.roundStarted` | A new round begins (including round 1) |
+| `neltempo.phaseStarted` | Initiative, Vanguard, Enemy or Rearguard starts |
+| `neltempo.turnClaimed` | A combatant claims their turn |
+| `neltempo.turnDelayed` | A combatant delays to Rearguard |
+| `neltempo.turnEnded` | A combatant's turn is finished |
+| `neltempo.combatEnded` | NelTempo ends or the combat is deleted |
+
+```js
+Hooks.on("neltempo.phaseStarted", ({ combatId, round, phase, combatantIds, ownedByViewer }) => {
+  if (ownedByViewer) console.log(`My characters act in ${phase}, round ${round}`);
+});
+```
+
+Each payload has `combatId`, `round` and `phase`. Turn hooks add `combatantId`, `actorId`, `tokenId` and `ownedByViewer`, and these are `null` for combatants the viewer isn't allowed to see. `phaseStarted` adds `combatantIds`, listing only the combatants this viewer can see. A client that loads mid-combat starts quietly and doesn't replay earlier events. The hooks are notifications only; use the macro API above to change anything.
 
 ### Package-socket trust note
 

@@ -179,6 +179,18 @@ async function main() {
           await requestAction(REQUESTS.PLACEMENT_APPLY, { combatantId: own.id, targetPhase: 'vanguard', mode: 'current-round' });
         }
         return true;`).catch(() => {});
+      // Record what the player's client announces from here on.
+      await player.eval(`
+        window.__ndiEvents = [];
+        for (const name of ['neltempo.phaseStarted', 'neltempo.roundStarted', 'neltempo.turnClaimed', 'neltempo.turnDelayed', 'neltempo.turnEnded', 'neltempo.combatEnded']) {
+          Hooks.on(name, (payload) => window.__ndiEvents.push({ name, ...payload }));
+        }
+        window.__ndiBanners = [];
+        new MutationObserver(() => {
+          const banner = document.getElementById('ndi-phase-banner');
+          if (banner && window.__ndiBanners.at(-1) !== banner.innerText) window.__ndiBanners.push(banner.innerText);
+        }).observe(document.body, { childList: true });
+        return true;`);
       await gm.eval(`document.querySelector('#ndi-dock [data-action="apply-phase"]').click(); return true;`);
       await gm.waitFor(`${ndi}.phase === 'vanguard' && ${ndi}.lifecycle?.status === 'open'`, { label: "vanguard open" });
       await player.waitFor(`!document.getElementById('ndi-dock') && document.querySelector('#ndi-sidebar .is-vanguard-section article')`, { label: "player sidebar in vanguard" });
@@ -199,6 +211,61 @@ async function main() {
     });
 
     const ownCard = `document.querySelector('#ndi-sidebar article[data-combatant-id="${own()}"]')`;
+    const visibleFoe = () => ids[foes[1]];
+
+    await step("player gets the phase banner, the event hooks and their turn glow", async () => {
+      await player.waitFor(`window.__ndiBanners.some((text) => /vanguard/i.test(text))`, { label: "Vanguard banner on the player's screen" });
+      const events = await player.eval(`window.__ndiEvents`);
+      const started = events.find((e) => e.name === 'neltempo.phaseStarted' && e.phase === 'vanguard');
+      assert.ok(started, `phaseStarted hook fired on the player: ${JSON.stringify(events)}`);
+      assert.equal(started.ownedByViewer, true);
+      assert.ok(started.combatantIds.includes(own()));
+      const glowing = await player.eval(`[...document.querySelectorAll('#ndi-sidebar article.is-your-turn')].map((a) => a.dataset.combatantId)`);
+      assert.deepEqual(glowing, [own()], "only the player's own portrait glows");
+      assert.equal(await gm.eval(`document.querySelectorAll('#ndi-sidebar .is-your-turn').length`), 0, "the GM gets no cue");
+      await player.screenshot(join(artifacts, "player-vanguard-sidebar.png"));
+    });
+
+    await step("portrait status: health, conditions and reactions", async () => {
+      await gm.eval(`
+        const own = game.combat.combatants.get(${JSON.stringify(own())});
+        await own.actor.update({ 'system.attributes.hp.value': Math.max(1, Math.floor(own.actor.system.attributes.hp.max / 3)) });
+        await own.actor.increaseCondition('frightened', { value: 2 });
+        const foe = game.combat.combatants.get(${JSON.stringify(visibleFoe())});
+        await foe.actor.update({ 'system.attributes.hp.value': Math.max(1, Math.floor(foe.actor.system.attributes.hp.max * 0.4)) });
+        return true;`);
+      await player.waitFor(`${ownCard}?.querySelector('.ndi-condition img')`, { label: "condition icon on the player's card" });
+      const view = await player.eval(`
+        const card = (id) => document.querySelector('#ndi-sidebar article[data-combatant-id="' + id + '"]');
+        const own = card(${JSON.stringify(own())});
+        const foe = card(${JSON.stringify(visibleFoe())});
+        return {
+          ownHealth: own.querySelector('.ndi-health')?.className,
+          ownTitle: own.querySelector('.ndi-health')?.title,
+          ownCondition: own.querySelector('.ndi-condition')?.title,
+          ownPipIsButton: own.querySelector('.ndi-reaction-pip')?.tagName === 'BUTTON',
+          foeHealth: foe.querySelector('.ndi-health')?.className,
+          foeTitle: foe.querySelector('.ndi-health')?.title,
+          foePipIsButton: foe.querySelector('.ndi-reaction-pip')?.tagName === 'BUTTON',
+        };`);
+      assert.match(view.ownHealth, /is-exact/);
+      assert.match(view.ownTitle, /^\d+\/\d+ HP/);
+      assert.match(view.ownCondition, /Frightened 2/);
+      assert.equal(view.ownPipIsButton, true, "players can mark their own reaction");
+      assert.match(view.foeHealth, /is-bloodied is-vague/);
+      assert.equal(view.foeTitle, "Bloodied", "enemy health is vague for players");
+      assert.equal(view.foePipIsButton, false, "players can't touch an enemy's reaction");
+      await player.eval(`${ownCard}.querySelector('[data-action="toggle-reaction"]').click(); return true;`);
+      await gm.waitFor(`${ndi}.reactionsUsed?.[${JSON.stringify(own())}] === true`, { label: "player's reaction marked used" });
+      await player.waitFor(`${ownCard}?.querySelector('.ndi-reaction-pip.is-used')`, { label: "pip shows used" });
+      await gm.eval(`
+        const { REQUESTS } = await import('/modules/nel-dynamic-initiative/scripts/constants.js');
+        const { requestAction } = await import('/modules/nel-dynamic-initiative/scripts/controller.js');
+        await requestAction(REQUESTS.REACTION_TOGGLE, { combatantId: ${JSON.stringify(visibleFoe())} });
+        return true;`);
+      await gm.waitFor(`${ndi}.reactionsUsed?.[${JSON.stringify(visibleFoe())}] === true`, { label: "GM marked an enemy reaction" });
+      await player.screenshot(join(artifacts, "player-portrait-status.png"));
+    });
     await step("player claims their turn, then Delays", async () => {
       await player.eval(`${ownCard}.querySelector('.ndi-side-card-main').click(); return true;`);
       await gm.waitFor(`${ndi}.activeCombatantId === ${JSON.stringify(own())}`, { label: "claimed" });
@@ -241,6 +308,31 @@ async function main() {
       await gm.waitFor(`${ndi}.phase === 'enemy'`, { label: "auto-advanced to Enemy", timeout: 20000 });
       const header = await player.eval(`document.querySelector('#ndi-sidebar .is-acting .ndi-side-header')?.innerText ?? ''`);
       assert.match(header, new RegExp(`0/${foes.length - 1}`), `player counts visible enemies only: ${header}`);
+      // Enemy start of turn: their reaction is back; the player's (Vanguard) stays spent.
+      await gm.waitFor(`!${ndi}.reactionsUsed?.[${JSON.stringify(visibleFoe())}]`, { label: "enemy reaction restored at Enemy phase" });
+      assert.equal(await gm.eval(`${ndi}.reactionsUsed?.[${JSON.stringify(own())}] === true`), true);
+      assert.equal(await player.eval(`document.querySelectorAll('#ndi-sidebar .is-your-turn').length`), 0, "glow ends with the turn");
+      await player.waitFor(`window.__ndiBanners.some((text) => /enemy phase/i.test(text))`, { label: "Enemy banner" });
+      const events = await player.eval(`window.__ndiEvents.map((e) => e.name + ':' + (e.phase ?? '') + ':' + (e.combatantId ?? ''))`);
+      assert.ok(events.includes(`neltempo.turnEnded:vanguard:${own()}`), `turnEnded hook for the player's turn: ${events}`);
+      assert.ok(!events.some((e) => e.endsWith(`:${ids[hiddenFoe]}`)), "no hook names the hidden enemy");
+      // Same status on the Carousel layout (this device only).
+      await player.eval(`await game.settings.set('nel-dynamic-initiative', 'dockLayoutClient', 'carousel'); return true;`);
+      await player.waitFor(`document.querySelector('#ndi-dock .ndi-portrait .ndi-health')`, { label: "carousel shows health bars" });
+      // The carousel shows the acting phase: the two enemies the player can see.
+      const carousel = await player.eval(`({
+        bars: [...document.querySelectorAll('#ndi-dock .ndi-portrait .ndi-health')].map((el) => el.className),
+        foePip: document.querySelector('#ndi-dock .ndi-portrait[data-combatant-id="${visibleFoe()}"] > .ndi-reaction-pip'),
+      }) && {
+        bars: [...document.querySelectorAll('#ndi-dock .ndi-portrait .ndi-health')].map((el) => el.className),
+        foePip: document.querySelector('#ndi-dock .ndi-portrait[data-combatant-id="${visibleFoe()}"] > .ndi-reaction-pip')?.outerHTML ?? '',
+      }`);
+      assert.equal(carousel.bars.length, foes.length - 1, `carousel health bars: ${carousel.bars}`);
+      assert.ok(carousel.bars.every((c) => /is-vague/.test(c)), "enemy bars are vague for the player");
+      assert.match(carousel.foePip, /^<span class="ndi-reaction-pip"/, "enemy reaction restored, read-only for the player");
+      await player.screenshot(join(artifacts, "player-carousel-status.png"));
+      await player.eval(`await game.settings.set('nel-dynamic-initiative', 'dockLayoutClient', 'world'); return true;`);
+      await player.waitFor(`document.getElementById('ndi-sidebar')`, { label: "back to the side bar" });
     });
 
     await step("GM resolves Enemy and Rearguard → round 2 Initiative", async () => {

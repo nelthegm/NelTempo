@@ -7,7 +7,6 @@
   "NDI.Phase.Vanguard": "Vanguard",
   "NDI.Phase.Enemy": "Enemy",
   "NDI.Phase.Rearguard": "Rearguard",
-
   "NDI.Control.EndTurn": "End Turn",
   "NDI.Control.Ended": "Ended",
   "NDI.Control.ReopenTurn": "Reopen Turn",
@@ -28,7 +27,6 @@
   "NDI.Control.MarkComplete": "Mark turn complete",
   "NDI.Control.RestoreTurn": "Restore turn",
   "NDI.Control.Start": "Start NelTempo",
-
   "NDI.Controls.Title": "NelTempo Combatant Controls",
   "NDI.Controls.TurnLifecycle": "Turn Lifecycle",
   "NDI.Controls.ProcessStart": "Process Start Turn",
@@ -52,7 +50,6 @@
   "NDI.Controls.MarkSkippedHint": "Skips this turn without invoking PF2e end-turn processing.",
   "NDI.Controls.MarkReviewHint": "Flags this lifecycle state for GM attention without processing start or end effects.",
   "NDI.Controls.ReopenWarning": "Reopening does not undo PF2e start/end-turn effects already processed. Closing the reopened turn will not replay a settled boundary.",
-
   "NDI.Inspector.Title": "NelTempo — Combatant Lifecycle",
   "NDI.Inspector.Phase": "Phase",
   "NDI.Inspector.CurrentResult": "Current Round Result",
@@ -78,7 +75,6 @@
   "NDI.Inspector.NoPrimaryGM": "No active primary GM",
   "NDI.Inspector.SourceLinkedTiming": "Source-Linked Timing",
   "NDI.Inspector.SourceLinkedEntry": "{role}: {boundary}, round {round}, {status}",
-
   "NDI.Lifecycle.PhaseComplete": "Phase Complete",
   "NDI.Lifecycle.EndedProgress": "Ended {ended} / {total}",
   "NDI.Lifecycle.WaitingFor": "Waiting for {count} combatants",
@@ -133,10 +129,8 @@
   "NDI.Lifecycle.Status.Review": "Lifecycle requires review",
   "NDI.Lifecycle.Status.Skipped": "Turn skipped without end processing",
   "NDI.Lifecycle.MigrationNotice": "NelTempo turn timing was added during an active round. Existing combatants were not processed retroactively.",
-
   "NDI.Undo.PhaseStateOnly": "Undo Phase State Only",
   "NDI.Undo.PhaseEndWarning": "This undo restores NelTempo phase state only. Native PF2e end-of-turn results (persistent damage, conditions, effects, chat, and third-party hooks) are not automatically reversed.",
-
   "NDI.Setting.AutoAdvancePhases.Name": "Auto-Advance Phases",
   "NDI.Setting.AutoAdvancePhases.Hint": "Move to the next phase on its own once everyone in the current phase has finished their turn, or straight away when nobody is in the phase (for example, an empty Vanguard). Completing Rearguard starts the next round's Initiative.",
   "NDI.Setting.TimingMode.Name": "Activation Timing Mode",
@@ -148,29 +142,24 @@
   "NDI.Setting.AutoAdvancePhase.Off": "Off",
   "NDI.Setting.AutoAdvancePhase.Prompt": "Prompt GM",
   "NDI.Setting.AutoAdvancePhase.Automatic": "Automatic",
-
   "NDI.Setting.TurnLifecycleAutomation.Name": "Turn Lifecycle Automation",
   "NDI.Setting.TurnLifecycleAutomation.Hint": "Off tracks phase/turn completion only. Reminders Only announces boundaries without invoking PF2e. Native PF2e Processing invokes supported start/end turn operations.",
   "NDI.Setting.TurnLifecycleAutomation.Off": "Off",
   "NDI.Setting.TurnLifecycleAutomation.Reminders": "Reminders Only",
   "NDI.Setting.TurnLifecycleAutomation.Native": "Native PF2e Processing",
-
   "NDI.Setting.PhaseLifecycleSummary.Name": "Phase Lifecycle Summary",
   "NDI.Setting.PhaseLifecycleSummary.Hint": "Optional informational summary after phase start processing. Not used as transaction proof.",
   "NDI.Setting.PhaseLifecycleSummary.Off": "Off",
   "NDI.Setting.PhaseLifecycleSummary.GM": "GM Only",
   "NDI.Setting.PhaseLifecycleSummary.Everyone": "Everyone, Respecting Visibility",
-
   "NDI.Setting.GuardIncompletePhase.Name": "Guard Incomplete Phase",
   "NDI.Setting.GuardIncompletePhase.Hint": "When On, advancing with unfinished turns opens the GM dialog (Return / Process Remaining / Advance Without Processing). When Off, Advance Phase skips pending end boundaries immediately without native end-of-turn processing and never traps the GM.",
   "NDI.Setting.AllowAdvanceWithoutProcessing.Name": "Allow GM Advance Without Processing",
   "NDI.Setting.AllowAdvanceWithoutProcessing.Hint": "Show the emergency Advance Without Processing option. It is never the default choice.",
   "NDI.Setting.ManageRaisedShield.Name": "Manage Raise a Shield / Parry",
   "NDI.Setting.ManageRaisedShield.Hint": "Keep Raise a Shield and Parry active until that creature's next start-of-turn (phase activation), then remove them.",
-
   "NDI.Setting.EnforceConditionTiming.Name": "Enforce Condition Timing",
   "NDI.Setting.EnforceConditionTiming.Hint": "When On, Grabbed and Restrained block voluntary Delay, and Confused combatants must resolve before others in the same phase. When Off, lifecycle and End Turn remain fully functional without timing restrictions.",
-
   "NDI.Setting.TrackActivationTime.Name": "Track Combat Activation Time",
   "NDI.Setting.TrackActivationTime.Hint": "Record informational wall-clock time only while a combatant is actively operated through NelTempo. Timing never controls turn lifecycle or PF2e mechanics.",
   "NDI.Setting.ShowActivationTimer.Name": "Show Live Activation Timer",
@@ -180,14 +169,12 @@
   "NDI.Notify.ActivationTimerSelectToken": "Select one encounter token, then run the timer toggle again.",
   "NDI.Error.ActivationTimerTrackingOff": "Activation timing tracking is disabled in world settings.",
   "NDI.Error.ActivationTimerNoCombatant": "That token is not in the active NelTempo encounter.",
-
   "NDI.Notify.SelectTokens": "Select the tokens that belong in the encounter, then start NelTempo again.",
   "NDI.Notify.AlreadyActive": "NelTempo is already active for this encounter.",
   "NDI.Notify.PromptOnlyInitiative": "Initiative can only be prompted during the Initiative phase.",
   "NDI.Notify.ChecksComplete": "All NelTempo checks are complete. The GM can begin Vanguard.",
   "NDI.Notify.NothingToUndo": "There is nothing to undo.",
   "NDI.Notify.Undid": "Undid: {label}",
-
   "NDI.Error.UserInactive": "The requesting user is not active.",
   "NDI.Error.PromptInactive": "That initiative prompt is no longer active.",
   "NDI.Error.InvalidPlayerCombatant": "Invalid player combatant.",
@@ -207,7 +194,6 @@
   "NDI.Error.InvalidVanguard": "Invalid Vanguard combatant.",
   "NDI.Error.GmOnly": "Only the GM can perform that action.",
   "NDI.Error.NotActive": "NelTempo is not active.",
-
   "NDI.Timing.ConditionTiming": "Condition Timing",
   "NDI.Timing.MustActFirst": "Must Act First",
   "NDI.Timing.WaitingConfused": "Waiting for Confused Turn",
@@ -243,7 +229,6 @@
   "NDI.Timing.SkipPriorityConfirm": "Skip the Confused priority requirement for this combatant this phase? Their turn remains open unless separately ended.",
   "NDI.Timing.ReopenConfusedConfirm": "Reopen this Confused turn? Actor state and actions are not reversed. Confused priority may be reactivated.",
   "NDI.Timing.MenuTitle": "Timing Overrides",
-
   "NDI.Placement.Edit": "Edit Initiative Placement",
   "NDI.Placement.CurrentPlacement": "Current Placement",
   "NDI.Placement.CurrentRound": "Current Round",
@@ -285,19 +270,15 @@
   "NDI.Placement.NextRoundHint": "Next Round: {phase}",
   "NDI.Placement.NextRoundShort": "NR:{phase}",
   "NDI.Placement.DialogUnavailable": "Placement editor requires DialogV2.",
-
   "NDI.Portrait.ActivateToken": "Activate Token",
   "NDI.Portrait.OffScene": "This combatant’s token is not on the active scene.",
   "NDI.Portrait.NoPermission": "You do not have permission to control this combatant.",
   "NDI.Portrait.TokenMissing": "Combatant token could not be found.",
   "NDI.Portrait.CanvasNotReady": "Canvas is not ready.",
-
   "NDI.Setting.PanCameraOnPortrait.Name": "Pan Camera When Activating Portrait",
   "NDI.Setting.PanCameraOnPortrait.Hint": "When enabled, clicking a NelTempo portrait centers your camera on that combatant’s token.",
-
   "NDI.Setting.InterfaceScale.Name": "NelTempo Interface Scale (legacy)",
   "NDI.Setting.InterfaceScale.Hint": "Legacy whole-dock zoom. Replaced by Portrait Scale and Phase Bar Scale in 0.3.4; retained for migration only.",
-
   "NDI.Setting.PortraitScale.Name": "Portrait Scale",
   "NDI.Setting.PortraitScale.Hint": "Visually scales combatant portrait art for this browser. Control buttons keep a usable click size.",
   "NDI.Setting.PhaseBarScale.Name": "Phase Bar Scale",
@@ -322,18 +303,13 @@
   "NDI.Sidebar.AllRolled": "Everyone has rolled",
   "NDI.Sidebar.EnemyDC": "Enemy initiative DC",
   "NDI.Sidebar.SuggestedSkill": "Suggested initiative skill",
-
   "NDI.Control.MoreActions": "More actions",
-
   "NDI.Portrait.ActivateAndEditTip": "Left-click: select combatant. Right-click: NelTempo Combatant Controls.",
-
   "NDI.Keybinding.EndCurrentTurn.Name": "NelTempo: End Current Turn",
   "NDI.Keybinding.EndCurrentTurn.Hint": "Ends the turn for your only eligible owned combatant. Unbound by default.",
   "NDI.Keybinding.EndCurrentTurn.NotEligible": "No single eligible owned combatant to End Turn.",
-
   "NDI.Chat.StartedTitle": "Dynamic Initiative Started",
   "NDI.Chat.StartedBody": "Set the Enemy Initiative DC, then prompt the players to roll.",
-
   "NDI.Countdown.Label": "Countdown Label",
   "NDI.Countdown.LabelPlaceholder": "Reinforcements",
   "NDI.Countdown.Rounds": "Rounds Until Event",
@@ -344,7 +320,6 @@
   "NDI.Countdown.Save": "Save Countdown",
   "NDI.Countdown.Clear": "Clear Countdown",
   "NDI.Countdown.Invalid": "Enter a label and rounds between 1 and 99.",
-
   "NDI.Portrait.TokenSelected": "Token Selected",
   "NDI.Visibility.Unknown": "Unknown Creature",
   "NDI.Visibility.Hidden": "Hidden Combatant",
@@ -417,5 +392,33 @@
   "NDI.Setting.AutoOpenPrompts.Name": "Automatically Open Initiative Prompts",
   "NDI.Setting.AutoOpenPrompts.Hint": "Open the NelTempo skill prompt automatically when the GM requests checks.",
   "NDI.Setting.Debug.Name": "NelTempo Debug Logging",
-  "NDI.Setting.Debug.Hint": "Write concise NelTempo state diagnostics to the browser console (combat id, phase, revision, counts). No actor or token names."
+  "NDI.Setting.Debug.Hint": "Write concise NelTempo state diagnostics to the browser console (combat id, phase, revision, counts). No actor or token names.",
+  "NDI.Setting.PhaseBanners.Name": "Phase Banners",
+  "NDI.Setting.PhaseBanners.Hint": "Show a brief full-width banner (\"VANGUARD\", \"ENEMY PHASE\") on this device when a phase starts.",
+  "NDI.Setting.TurnCue.Name": "Your Turn Cue",
+  "NDI.Setting.TurnCue.Hint": "When a phase opens with one of your characters in it, their portrait glows until the turn is done. Glow and Sound also plays a short sound once. The GM never gets the cue.",
+  "NDI.Setting.TurnCue.GlowSound": "Glow and Sound",
+  "NDI.Setting.TurnCue.Glow": "Glow only",
+  "NDI.Setting.TurnCue.Off": "Off",
+  "NDI.Setting.PortraitStatus.Name": "Portrait Status",
+  "NDI.Setting.PortraitStatus.Hint": "Show a health bar, condition icons and a reaction marker on portraits.",
+  "NDI.Setting.EnemyHealth.Name": "Enemy Health for Players",
+  "NDI.Setting.EnemyHealth.Hint": "What players see of an enemy's health on its portrait. Vague shows Unhurt, Hurt, Bloodied (half or less) or Critical (a quarter or less). The party's own health and everything the GM sees are always exact.",
+  "NDI.Setting.EnemyHealth.Vague": "Vague (Unhurt / Hurt / Bloodied / Critical)",
+  "NDI.Setting.EnemyHealth.Hidden": "Hidden",
+  "NDI.Setting.EnemyHealth.Exact": "Exact",
+  "NDI.Banner.Initiative": "Initiative",
+  "NDI.Banner.Vanguard": "Vanguard",
+  "NDI.Banner.Enemy": "Enemy Phase",
+  "NDI.Banner.Rearguard": "Rearguard",
+  "NDI.Banner.Round": "Round {round}",
+  "NDI.Health.Unhurt": "Unhurt",
+  "NDI.Health.Hurt": "Hurt",
+  "NDI.Health.Bloodied": "Bloodied",
+  "NDI.Health.Critical": "Critical",
+  "NDI.Health.Down": "Down",
+  "NDI.Health.Exact": "{value}/{max} HP",
+  "NDI.Reaction.Used": "Reaction used",
+  "NDI.Reaction.Ready": "Reaction ready",
+  "NDI.Reaction.Toggle": "click to toggle"
 }

@@ -1,6 +1,8 @@
 /**
  * Side Bar layout: vertical cutaway column, its footer, and the compact Initiative stage.
  */
+import { portraitStatusEnabled, portraitStatusStripHTML, reactionPipHTML } from "./portrait-status.js";
+import { shouldGlowYourTurn } from "./turn-cue.js";
 import { formatCountdownDisplay } from "./countdown.js";
 import {
   canEndTurn,
@@ -186,10 +188,16 @@ function sidebarCardHTML(combatant, lane, state, previousSlides) {
 
   const actions = sidebarCardActionsHTML(combatant, state);
   const pinned = slide === "active" || (!game.user.isGM && canUserEndTurn(combatant, state));
+  const showStatus = portraitStatusEnabled();
+  const statusStrip = showStatus ? portraitStatusStripHTML(combatant) : "";
+  const reactionPip = showStatus
+    ? reactionPipHTML(combatant, state, { canToggle: userCanOwnCombatant(game.user, combatant) })
+    : "";
   const classes = [
     portraitClasses(combatant, state, "ndi-side-card"),
     `is-lane-${lane}`,
     pinned ? "is-actions-pinned" : "",
+    shouldGlowYourTurn(combatant, state) ? "is-your-turn" : "",
   ].filter(Boolean).join(" ");
 
   return `<article class="${classes}" data-combatant-id="${combatant.id}" data-slide="${previous}" data-target-slide="${slide}">
@@ -201,8 +209,10 @@ function sidebarCardHTML(combatant, lane, state, previousSlides) {
         ${endedBadge}
         <span class="ndi-side-flags">${delayedFlag}${timingBadge}</span>
         ${isLocallyControlledCombatant(combatant) ? `<span class="ndi-side-token" title="${escapeHTML(t("NDI.Portrait.TokenSelected"))}"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></span>` : ""}
+        ${statusStrip}
       </span>
     </button>
+    ${reactionPip}
     ${activationTimer}
     ${actions ? `<span class="ndi-side-actions">${actions}</span>` : ""}
   </article>`;
