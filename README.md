@@ -91,7 +91,7 @@ NelTempo 0.5.0 hardens compatibility with PF2e's native turn-timing mechanics. F
 Set **Initiative Layout** to **Side Bar** to replace the horizontal carousel with a vertical column of cutaway portraits on the left of the screen.
 
 - The column has three sections: **Vanguard** on top, **Enemy** in the middle, **Rearguard** at the bottom.
-- During Initiative the roll staging panel still appears; as players roll they are sorted into the Vanguard or Rearguard section of the side bar.
+- During Initiative a compact roll strip appears at the top: just the players still awaiting a roll (icon Roll button on each), the DC and skill fields, and icon-only Prompt / Next Phase / Undo / End buttons. As players roll they leave the strip and slide into the Vanguard or Rearguard section of the side bar.
 - Once Vanguard begins only the side bar remains. Portraits in the acting phase slide about halfway out; the claimed combatant slides further with a gold frame; ended turns tuck back and grey out.
 - Hover a portrait for its icon actions (End Turn, Delay, Reopen, GM placement edit). The acting combatant's actions stay visible.
 - The footer has the round counter, countdown, and icon-only buttons: End Turn and Delay for the acting combatant, Next Phase, Undo, and a menu with the remaining GM tools.

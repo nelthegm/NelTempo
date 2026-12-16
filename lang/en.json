@@ -309,6 +309,10 @@
   "NDI.Sidebar.Round": "Round {round}",
   "NDI.Sidebar.DragHint": "Drag to move; double-click to reset",
   "NDI.Sidebar.Empty": "None",
+  "NDI.Sidebar.AwaitingRoll": "Awaiting Roll",
+  "NDI.Sidebar.AllRolled": "Everyone has rolled",
+  "NDI.Sidebar.EnemyDC": "Enemy initiative DC",
+  "NDI.Sidebar.SuggestedSkill": "Suggested initiative skill",
 
   "NDI.Control.MoreActions": "More actions",
 

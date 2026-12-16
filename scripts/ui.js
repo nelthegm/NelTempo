@@ -2042,6 +2042,67 @@ function sidebarFooterHTML(combat, state) {
   return `<footer class="ndi-side-footer">${round}${countdown}${busyPip}${buttons.join("")}${overflow}</footer>`;
 }
 
+/**
+ * Side bar mode, Initiative phase: a compact roll panel styled like the side bar.
+ * Vanguard/Rearguard zones are omitted — rolled combatants sort straight into the side bar.
+ */
+function sidebarStageCardHTML(combatant, state) {
+  const name = combatantName(combatant);
+  const status = statusFor(combatant, state);
+  const ownerCanRoll = game.user.isGM || userCanOwnCombatant(game.user, combatant);
+  const canRoll = ownerCanRoll && !isUnconscious(combatant);
+  const tip = `${name} · ${status}\n${game.user.isGM ? t("NDI.Portrait.ActivateAndEditTip") : t("NDI.Portrait.ActivateToken")}`;
+  const roll = canRoll
+    ? sidebarIconButton({ action: "roll", icon: "fa-dice-d20", label: `${t("NDI.Control.Roll")}: ${name}`, combatantId: combatant.id, classes: "is-primary" })
+    : "";
+  const edit = game.user.isGM
+    ? sidebarIconButton({ action: "edit-placement", icon: "fa-pen-to-square", label: t("NDI.Placement.Edit"), combatantId: combatant.id })
+    : "";
+  return `<article class="${portraitClasses(combatant, state, "ndi-side-card")} ndi-stage-card" data-combatant-id="${combatant.id}">
+    <button type="button" class="ndi-side-card-main" data-action="activate-portrait" data-combatant-id="${combatant.id}" title="${escapeHTML(tip)}" aria-label="${escapeHTML(`${name}: ${status}`)}">
+      <span class="ndi-side-frame">
+        <img src="${escapeHTML(portraitFor(combatant))}" alt="" draggable="false" onerror="this.onerror=null;this.src='icons/svg/mystery-man.svg'">
+        <span class="ndi-side-name">${escapeHTML(name)}</span>
+      </span>
+    </button>
+    ${roll || edit ? `<span class="ndi-stage-card-actions">${roll}${edit}</span>` : ""}
+  </article>`;
+}
+
+function sidebarInitiativeStageHTML(combat, combatants, state) {
+  const awaiting = combatants.filter(
+    (combatant) => combatantPhase(state, combatant.id, combatantSide(combatant)) === PLACEMENTS.PENDING,
+  );
+  const cards = awaiting.length
+    ? awaiting.map((combatant) => sidebarStageCardHTML(combatant, state)).join("")
+    : `<span class="ndi-side-empty">${escapeHTML(t("NDI.Sidebar.AllRolled"))}</span>`;
+
+  let controls = "";
+  if (game.user.isGM) {
+    controls = `<div class="ndi-stage-controls">
+      <label class="ndi-field" title="${escapeHTML(t("NDI.Sidebar.EnemyDC"))}">DC <input type="number" min="0" max="99" value="${state.enemyDC}" data-action="dc"></label>
+      <label class="ndi-field" title="${escapeHTML(t("NDI.Sidebar.SuggestedSkill"))}"><i class="fa-solid fa-book-open" aria-hidden="true"></i>
+        <select data-action="suggested-skill" aria-label="${escapeHTML(t("NDI.Sidebar.SuggestedSkill"))}">${skillOptionsHTML(state.suggestedSkill)}</select>
+      </label>
+      <span class="ndi-stage-divider" aria-hidden="true"></span>
+      ${sidebarIconButton({ action: "prompt", icon: "fa-bullhorn", label: t("NDI.Control.PromptInitiative"), classes: "is-primary" })}
+      ${sidebarIconButton({ action: "apply-phase", icon: "fa-forward-step", label: `${t("NDI.Control.NextPhase")}: ${phaseLabel(nextPhase(state.phase))}` })}
+      ${sidebarIconButton({ action: "undo", icon: "fa-rotate-left", label: t("NDI.Control.Undo") })}
+      ${sidebarIconButton({ action: "end-combat", icon: "fa-flag-checkered", label: t("NDI.Control.End"), classes: "is-danger" })}
+    </div>`;
+  }
+
+  return `<div class="ndi-stage">
+    <header class="ndi-side-header ndi-stage-header ndi-drag-handle" title="${escapeHTML(t("NDI.Sidebar.DragHint"))}">
+      <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
+      <span>${escapeHTML(t("NDI.Sidebar.AwaitingRoll"))}</span>
+      <span class="ndi-side-progress">${escapeHTML(t("NDI.Sidebar.Round", { round: state.round }))} · DC ${state.enemyDC}</span>
+    </header>
+    <div class="ndi-stage-cards">${cards}</div>
+    ${controls}
+  </div>`;
+}
+
 function captureSidebarSnapshot() {
   const root = document.getElementById(SIDEBAR_ID);
   if (!root) return null;
@@ -2160,7 +2221,12 @@ export function renderDock() {
   root.style.top = `${game.settings.get(MODULE_ID, SETTINGS.VERTICAL_OFFSET)}px`;
   // Do not use Chromium zoom on the dock root — it shrinks all hit targets. Portrait visuals scale via CSS vars.
   // Never set an inline z-index — CSS interface-layer variable owns stacking.
-  root.innerHTML = `${portraitStageHTML(combatants, state)}${bottomBarHTML(combat, state)}`;
+  if (layout === DOCK_LAYOUTS.SIDEBAR) {
+    root.classList.add("is-sidebar-stage");
+    root.innerHTML = sidebarInitiativeStageHTML(combat, combatants, state);
+  } else {
+    root.innerHTML = `${portraitStageHTML(combatants, state)}${bottomBarHTML(combat, state)}`;
+  }
   mountInterfaceElement(root);
   restoreDockPosition(root);
   enableDrag(root);

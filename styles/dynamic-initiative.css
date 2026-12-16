@@ -1811,3 +1811,121 @@ button.ndi-countdown-pill {
 #ndi-sidebar .ndi-overflow-menu button:disabled {
   opacity: 0.45;
 }
+
+/* Side bar mode — compact Initiative roll panel that matches the side bar */
+#ndi-dock.is-sidebar-stage {
+  --ndi-side-h: calc(var(--ndi-portrait-size, 72px) * 0.8 * var(--ndi-portrait-scale, 1));
+  --ndi-side-w: calc(var(--ndi-side-h) * 2.45);
+  --ndi-side-slant: calc(var(--ndi-side-h) * 0.3);
+  min-width: 0;
+  max-width: calc(100vw - 480px);
+}
+
+.ndi-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 10px 8px 8px;
+  border-left: 3px solid #e7c774;
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(90deg, rgba(8, 6, 10, 0.86), rgba(8, 6, 10, 0.6));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.ndi-stage-header {
+  --lane: #e7c774;
+  --lane-soft: rgba(231, 199, 116, 0.42);
+  color: #fff;
+  background: linear-gradient(90deg, var(--lane-soft), rgba(8, 6, 10, 0));
+  cursor: grab;
+  user-select: none;
+}
+
+.ndi-stage-header:active {
+  cursor: grabbing;
+}
+
+.ndi-stage-cards {
+  --lane: #e7c774;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  max-width: 100%;
+  min-height: var(--ndi-side-h);
+}
+
+.ndi-stage-cards .ndi-side-empty {
+  align-self: center;
+  padding: 0 8px;
+}
+
+.ndi-stage-card {
+  position: relative;
+  animation: ndi-stage-card-in 220ms ease-out;
+}
+
+.ndi-stage-card .ndi-side-frame {
+  background: rgba(250, 248, 252, 0.92);
+}
+
+.ndi-stage-card .ndi-side-frame img {
+  filter: none;
+}
+
+.ndi-stage-card-actions {
+  position: absolute;
+  top: 3px;
+  right: calc(var(--ndi-side-slant) * 0.35 + 3px);
+  z-index: 3;
+  display: inline-flex;
+  gap: 3px;
+}
+
+.ndi-stage-card-actions .ndi-side-icon {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 0.78rem;
+}
+
+.ndi-stage-card-actions .ndi-side-icon:not(.is-primary) {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.ndi-stage-card:hover .ndi-stage-card-actions .ndi-side-icon,
+.ndi-stage-card:focus-within .ndi-stage-card-actions .ndi-side-icon {
+  opacity: 1;
+}
+
+@keyframes ndi-stage-card-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.ndi-stage-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ndi-stage-controls .ndi-field select {
+  max-width: 150px;
+}
+
+.ndi-stage-divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.ndi-side-icon.is-danger {
+  border-color: var(--ndi-red, #ba3b42);
+  background: rgba(94, 24, 30, 0.92);
+}

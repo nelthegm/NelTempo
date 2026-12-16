@@ -7,6 +7,7 @@
 - Portraits in the acting phase slide halfway out, the claimed combatant slides further with a gold frame, and ended turns tuck back and dim; positions animate between updates.
 - Adds icon-only side bar controls: per-portrait End Turn / Delay / Reopen / placement edit, and a footer with round counter, countdown, End Turn, Delay, Next Phase, Undo, and a GM overflow menu.
 - The side bar is draggable (position saved per client) and defaults to just right of Foundry's scene controls.
+- In Side Bar mode the Initiative panel is now a compact roll strip styled like the side bar: only Awaiting Roll cutaway cards with icon Roll buttons, the DC and skill fields, and icon-only Prompt / Next Phase / Undo / End buttons. The redundant Vanguard and Rearguard zones are gone because rolled players sort straight into the side bar.
 
 ## 0.6.0
 
