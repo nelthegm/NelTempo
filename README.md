@@ -15,7 +15,7 @@ At the end of Rearguard, the GM changes to Initiative. The round advances, globa
 
 **Current development version:** 0.6.0 RC4
 **Current stable version:** 0.5.0
-**Module ID:** `nel-dynamic-initiative`
+**Module ID:** `nel-dynamic-initiative` (permanent: kept through 1.0 and beyond so saved combats, world settings, keybindings and macros keep working; the product name is NelTempo)
 **Compatibility:** Foundry VTT V14 (verified 14.365), PF2e 8.4.0, Forge VTT hosting
 
 ## Installation
