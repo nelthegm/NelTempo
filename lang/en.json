@@ -301,6 +301,14 @@
   "NDI.Setting.PhaseBarLayout.Auto": "Auto",
   "NDI.Setting.PhaseBarLayout.Compact": "Compact",
   "NDI.Setting.PhaseBarLayout.Full": "Full",
+  "NDI.Setting.DockLayout.Name": "Initiative Layout",
+  "NDI.Setting.DockLayout.Hint": "Carousel keeps the horizontal portrait dock at the top of the screen. Side Bar shows a vertical column of cutaway portraits on the left: Vanguard on top, Enemy in the middle, Rearguard at the bottom. The Initiative phase still uses the roll staging panel; once Vanguard begins only the side bar remains, and portraits slide out when their phase is acting.",
+  "NDI.Setting.DockLayout.Carousel": "Carousel (horizontal)",
+  "NDI.Setting.DockLayout.Sidebar": "Side Bar (vertical cutaways)",
+  "NDI.Sidebar.Label": "NelTempo initiative side bar",
+  "NDI.Sidebar.Round": "Round {round}",
+  "NDI.Sidebar.DragHint": "Drag to move; double-click to reset",
+  "NDI.Sidebar.Empty": "None",
 
   "NDI.Control.MoreActions": "More actions",
 

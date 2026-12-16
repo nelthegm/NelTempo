@@ -86,6 +86,17 @@ NelTempo 0.5.0 hardens compatibility with PF2e's native turn-timing mechanics. F
 - During Initiative, Vanguard results move into the green left zone, unrolled characters remain centered, and Rearguard results move into the red right zone.
 - Round, phase, Enemy DC, and GM controls are displayed in the compact bottom bar.
 
+### Side bar layout
+
+Set **Initiative Layout** to **Side Bar** to replace the horizontal carousel with a vertical column of cutaway portraits on the left of the screen.
+
+- The column has three sections: **Vanguard** on top, **Enemy** in the middle, **Rearguard** at the bottom.
+- During Initiative the roll staging panel still appears; as players roll they are sorted into the Vanguard or Rearguard section of the side bar.
+- Once Vanguard begins only the side bar remains. Portraits in the acting phase slide about halfway out; the claimed combatant slides further with a gold frame; ended turns tuck back and grey out.
+- Hover a portrait for its icon actions (End Turn, Delay, Reopen, GM placement edit). The acting combatant's actions stay visible.
+- The footer has the round counter, countdown, and icon-only buttons: End Turn and Delay for the acting combatant, Next Phase, Undo, and a menu with the remaining GM tools.
+- Drag the grip above the column to move it; double-click the grip to reset.
+
 ## Player workflow
 
 - During Initiative, choose an available skill or Lore in the prompt, then roll through PF2e's normal modifier dialog.
@@ -139,6 +150,7 @@ Condition detection uses structured PF2e slugs only (`grabbed`, `restrained`, `c
 | Portrait Scale | Client | 100% | Visual scale of portrait art (50–100%); control hit targets stay usable |
 | Phase Bar Scale | Client | 100% | Scale of the phase/status bar only (60–100%) |
 | Phase Bar Layout | Client | Auto | Auto / Compact / Full; Auto chooses Compact when space or scale is constrained |
+| Initiative Layout | World | Carousel | Carousel (horizontal dock) / Side Bar (vertical cutaway portraits, Vanguard / Enemy / Rearguard) |
 | Top Offset | Client | 8 | Default distance from the top of the window |
 | Maximum Dock Width | Client | 62 | Max width as a percentage of the browser |
 | Automatically Open Initiative Prompts | Client | true | Auto-open skill prompts when the GM prompts |

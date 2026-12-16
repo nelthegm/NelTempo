@@ -1,4 +1,4 @@
-import { MODULE_ID, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS } from "./constants.js";
+import { DOCK_LAYOUTS, MODULE_ID, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS } from "./constants.js";
 import { chooseNelTempoAction, confirmNelTempoAction } from "./confirmation.js";
 import { getCombatantControlsProjection, getPlacementEditorProjection, requestAction } from "./controller.js";
 import { formatCountdownDisplay, sanitizeCountdown } from "./countdown.js";
@@ -59,9 +59,13 @@ import {
 } from "./utils.js";
 
 const DOCK_ID = "ndi-dock";
+const SIDEBAR_ID = "ndi-sidebar";
 const LAUNCHER_ID = "ndi-launcher";
 const MODAL_CLASS = "ndi-initiative-modal";
 const DRAG_KEY = `${MODULE_ID}.dock-position`;
+const SIDEBAR_DRAG_KEY = `${MODULE_ID}.sidebar-position`;
+/** Portrait cards in either layout: carousel `.ndi-portrait` or side-bar `.ndi-side-card`. */
+const PORTRAIT_CARD_SELECTOR = ".ndi-portrait[data-combatant-id], .ndi-side-card[data-combatant-id]";
 const openPromptIds = new Set();
 let overflowMenuCloser = null;
 let activationTimerInterval = null;
@@ -106,7 +110,8 @@ function syncActivationTimerTicker(root) {
   if (!activationTimerPresentationEnabled()) return;
   if (updateActivationTimerElements(root) === 0) return;
   activationTimerInterval = setInterval(() => {
-    if (!document.getElementById(DOCK_ID) || updateActivationTimerElements(root) === 0) {
+    const mounted = document.getElementById(DOCK_ID) || document.getElementById(SIDEBAR_ID);
+    if (!mounted || updateActivationTimerElements(root) === 0) {
       stopActivationTimerTicker();
     }
   }, 1000);
@@ -311,8 +316,8 @@ function statusFor(combatant, state) {
   return "Ready";
 }
 
-function portraitClasses(combatant, state) {
-  const classes = ["ndi-portrait"];
+function portraitClasses(combatant, state, baseClass = "ndi-portrait") {
+  const classes = [baseClass];
   if (state.activeCombatantId === combatant.id) classes.push("is-active");
   if (isTurnFinished(state, combatant.id) || state.acted?.[combatant.id]) classes.push("is-acted");
   if (state.delayed?.[combatant.id]) classes.push("is-delayed");
@@ -933,9 +938,9 @@ function gmRecoveryControlsHTML(state) {
   return "";
 }
 
-function restoreDockPosition(root) {
+function restoreDockPosition(root, storageKey = DRAG_KEY) {
   try {
-    const saved = JSON.parse(localStorage.getItem(DRAG_KEY) ?? "null");
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     if (!saved || !Number.isFinite(saved.left) || !Number.isFinite(saved.top)) return;
     root.style.left = `${saved.left}px`;
     root.style.top = `${saved.top}px`;
@@ -945,7 +950,13 @@ function restoreDockPosition(root) {
   }
 }
 
-function enableDrag(root) {
+function resetDockPosition(root) {
+  root.style.left = "50%";
+  root.style.top = `${game.settings.get(MODULE_ID, SETTINGS.VERTICAL_OFFSET)}px`;
+  root.style.transform = "translateX(-50%)";
+}
+
+function enableDrag(root, { storageKey = DRAG_KEY, reset = resetDockPosition } = {}) {
   const handle = root.querySelector(".ndi-drag-handle");
   if (!handle) return;
   let origin = null;
@@ -970,13 +981,12 @@ function enableDrag(root) {
     origin = null;
     handle.releasePointerCapture(event.pointerId);
     const rect = root.getBoundingClientRect();
-    localStorage.setItem(DRAG_KEY, JSON.stringify({ left: rect.left, top: rect.top }));
+    localStorage.setItem(storageKey, JSON.stringify({ left: rect.left, top: rect.top }));
   });
-  handle.addEventListener("dblclick", () => {
-    localStorage.removeItem(DRAG_KEY);
-    root.style.left = "50%";
-    root.style.top = `${game.settings.get(MODULE_ID, SETTINGS.VERTICAL_OFFSET)}px`;
-    root.style.transform = "translateX(-50%)";
+  handle.addEventListener("dblclick", (event) => {
+    if (event.target.closest("button, input, select")) return;
+    localStorage.removeItem(storageKey);
+    reset(root);
   });
 }
 
@@ -1415,19 +1425,19 @@ function bindDockEvents(root, combat, state) {
   };
 
   root.addEventListener("pointerover", (event) => {
-    const portrait = event.target.closest(".ndi-portrait[data-combatant-id]");
+    const portrait = event.target.closest(PORTRAIT_CARD_SELECTOR);
     if (!portrait || portrait.contains(event.relatedTarget)) return;
     setPortraitTokenHover(portrait.dataset.combatantId, true);
   });
 
   root.addEventListener("pointerout", (event) => {
-    const portrait = event.target.closest(".ndi-portrait[data-combatant-id]");
+    const portrait = event.target.closest(PORTRAIT_CARD_SELECTOR);
     if (!portrait || portrait.contains(event.relatedTarget)) return;
     setPortraitTokenHover(portrait.dataset.combatantId, false);
   });
 
   root.addEventListener("contextmenu", (event) => {
-    const portrait = event.target.closest(".ndi-portrait[data-combatant-id]");
+    const portrait = event.target.closest(PORTRAIT_CARD_SELECTOR);
     if (!portrait) return;
     if (!game.user.isGM) return;
     const combatantId = portrait.dataset.combatantId;
@@ -1769,9 +1779,335 @@ async function openCountdownEditor(state) {
   });
 }
 
+/* -------------------------------------------- */
+/*  Side bar layout (vertical cutaway portraits) */
+/* -------------------------------------------- */
+
+const SIDEBAR_LANES = Object.freeze([
+  { lane: PHASES.VANGUARD, icon: "fa-forward", key: "NDI.Phase.Vanguard" },
+  { lane: PHASES.ENEMY, icon: "fa-skull", key: "NDI.Phase.Enemy" },
+  { lane: PHASES.REARGUARD, icon: "fa-shield", key: "NDI.Phase.Rearguard" },
+]);
+
+export function currentDockLayout() {
+  try {
+    return game.settings.get(MODULE_ID, SETTINGS.DOCK_LAYOUT) === DOCK_LAYOUTS.SIDEBAR
+      ? DOCK_LAYOUTS.SIDEBAR
+      : DOCK_LAYOUTS.CAROUSEL;
+  } catch (_error) {
+    return DOCK_LAYOUTS.CAROUSEL;
+  }
+}
+
+/** Group every available combatant by its current-round lane. Awaiting party members are omitted. */
+function sidebarLaneGroups(combat, state) {
+  const groups = { [PHASES.VANGUARD]: [], [PHASES.ENEMY]: [], [PHASES.REARGUARD]: [] };
+  const order = new Map();
+  let index = 0;
+  for (const combatant of combat.combatants) {
+    order.set(combatant.id, index++);
+    if (isUnavailable(combatant)) continue;
+    const lane = combatantPhase(state, combatant.id, combatantSide(combatant));
+    groups[lane]?.push(combatant);
+  }
+  const byResult = (a, b) => {
+    const ta = Number(resultForCurrentRound(state, a.id)?.total);
+    const tb = Number(resultForCurrentRound(state, b.id)?.total);
+    const va = Number.isFinite(ta) ? ta : -Infinity;
+    const vb = Number.isFinite(tb) ? tb : -Infinity;
+    if (va !== vb) return vb - va;
+    return order.get(a.id) - order.get(b.id);
+  };
+  groups[PHASES.VANGUARD].sort(byResult);
+  groups[PHASES.REARGUARD].sort(byResult);
+  return groups;
+}
+
+/**
+ * Slide position of a side-bar card:
+ * rest   — tucked against the rail
+ * out    — its phase is acting and its turn is still open (about halfway out)
+ * active — the claimed/acting combatant (fully out, highlighted)
+ * done   — its phase is acting but its turn has ended (tucked back, dimmed)
+ */
+function sidebarSlideFor(combatant, lane, state) {
+  if (state.phase !== lane || !isLifecyclePhase(state.phase)) return "rest";
+  if (state.activeCombatantId === combatant.id && !isTurnFinished(state, combatant.id)) return "active";
+  if (isTurnFinished(state, combatant.id)) return "done";
+  return "out";
+}
+
+function sidebarIconButton({ action, icon, label, combatantId = null, classes = "", disabled = false }) {
+  const idAttr = combatantId ? ` data-combatant-id="${escapeHTML(combatantId)}"` : "";
+  const disabledAttr = disabled ? ' disabled aria-disabled="true"' : "";
+  return `<button type="button" class="ndi-side-icon ${classes}" data-action="${action}"${idAttr} title="${escapeHTML(label)}" aria-label="${escapeHTML(label)}"${disabledAttr}>
+    <i class="fa-solid ${icon}" aria-hidden="true"></i>
+  </button>`;
+}
+
+function sidebarCardActionsHTML(combatant, state) {
+  const buttons = [];
+  const owner = game.user.isGM || userCanOwnCombatant(game.user, combatant);
+  const life = state.lifecycle ? getCombatantLifecycleStatus(state.lifecycle, combatant.id) : null;
+  const finished = Boolean(life?.resolvedForAdvancement || life?.legacyEndedPending);
+  const inRoster = isLifecyclePhase(state.phase) && state.lifecycle?.roster?.includes(combatant.id);
+
+  if (inRoster) {
+    if (canUserEndTurn(combatant, state)) {
+      buttons.push(sidebarIconButton({ action: "end-turn", icon: "fa-check", label: t("NDI.Control.EndTurn"), combatantId: combatant.id, classes: "is-primary" }));
+    } else if (!finished && canEndTurn(state.lifecycle, combatant.id) && owner) {
+      const why = endTurnDisabledReason(combatant, state);
+      if (why) buttons.push(sidebarIconButton({ action: "end-turn", icon: "fa-check", label: why, combatantId: combatant.id, disabled: true }));
+    } else if (canUserReopen(combatant, state)) {
+      buttons.push(sidebarIconButton({ action: "reopen-turn", icon: "fa-rotate-left", label: t("NDI.Control.ReopenTurn"), combatantId: combatant.id }));
+    } else if (game.user.isGM && (life?.turnComplete || life?.turnSkipped)) {
+      const reopenEval = evaluateReopenEligibility(state.lifecycle, combatant.id, { isGM: true, enforce: isTimingEnforced() });
+      if (reopenEval.requiresOverride) {
+        buttons.push(sidebarIconButton({ action: "timing-reopen-confused", icon: "fa-rotate-left", label: t("NDI.Timing.ReopenConfusedTurn"), combatantId: combatant.id }));
+      }
+    }
+  }
+
+  if (state.phase === PHASES.VANGUARD && inRoster && !finished && owner && lifecycleIsOpen(state)) {
+    const delayOk = delayEligibilityFor(combatant, state).allowed;
+    buttons.push(sidebarIconButton({ action: "delay", icon: "fa-arrow-down", label: delayTooltip(combatant, state), combatantId: combatant.id, disabled: !delayOk }));
+  }
+
+  if (game.user.isGM) {
+    buttons.push(sidebarIconButton({ action: "edit-placement", icon: "fa-pen-to-square", label: t("NDI.Placement.Edit"), combatantId: combatant.id }));
+  }
+
+  const gmTiming = game.user.isGM && lifecycleIsOpen(state) && isLifecyclePhase(state.phase)
+    ? gmTimingMenuHTML(combatant, state)
+    : "";
+  return `${buttons.join("")}${gmTiming}`;
+}
+
+function sidebarCardHTML(combatant, lane, state, previousSlides) {
+  const slide = sidebarSlideFor(combatant, lane, state);
+  const previous = previousSlides?.get(combatant.id) ?? "enter";
+  const result = resultForCurrentRound(state, combatant.id);
+  const life = state.lifecycle ? getCombatantLifecycleStatus(state.lifecycle, combatant.id) : null;
+  const name = combatantName(combatant);
+  const status = statusFor(combatant, state);
+  const tip = `${name} · ${status}\n${game.user.isGM ? t("NDI.Portrait.ActivateAndEditTip") : t("NDI.Portrait.ActivateToken")}`;
+
+  const resultBadge = result && Number.isFinite(Number(result.total))
+    ? `<span class="ndi-side-result">${result.total}</span>`
+    : "";
+  const endedBadge = life?.turnComplete || life?.turnSkipped
+    ? `<span class="ndi-side-ended" aria-hidden="true"><i class="fa-solid fa-check"></i></span>`
+    : "";
+  const badgeKey = timingBadgeFor(state.lifecycle, combatant.id, { enforce: isTimingEnforced() });
+  const badgeText = isPortraitOverlayBadge(badgeKey) ? timingBadgeLabel(badgeKey) : null;
+  const timingBadge = badgeText
+    ? `<span class="ndi-side-flag ${portraitOverlayBadgeClass(badgeKey)}" title="${escapeHTML(badgeText)}"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>`
+    : "";
+  const delayedFlag = state.delayed?.[combatant.id]
+    ? `<span class="ndi-side-flag is-delayed-flag" title="${escapeHTML(t("NDI.Lifecycle.Status.Delayed"))}"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span>`
+    : "";
+
+  const activationRecord = state.activationTiming?.records?.[combatant.id];
+  const activeSince = Number(activationRecord?.activeSince);
+  const activationTimer = activationTimerPresentationEnabled() && activationRecord?.activeSince != null && Number.isFinite(activeSince) && activeSince >= 0
+    ? (() => {
+        const duration = activationDurationMs(activationRecord);
+        return `<span class="ndi-activation-timer ndi-side-timer" role="timer" aria-live="off" aria-label="${escapeHTML(formatActivationDurationAria(duration))}" data-total-ms="${Number(activationRecord.totalMs) || 0}" data-active-since="${activeSince}">${escapeHTML(formatActivationDuration(duration))}</span>`;
+      })()
+    : "";
+
+  const actions = sidebarCardActionsHTML(combatant, state);
+  const pinned = slide === "active" || (!game.user.isGM && canUserEndTurn(combatant, state));
+  const classes = [
+    portraitClasses(combatant, state, "ndi-side-card"),
+    `is-lane-${lane}`,
+    pinned ? "is-actions-pinned" : "",
+  ].filter(Boolean).join(" ");
+
+  return `<article class="${classes}" data-combatant-id="${combatant.id}" data-slide="${previous}" data-target-slide="${slide}">
+    <button type="button" class="ndi-side-card-main" data-action="activate-portrait" data-combatant-id="${combatant.id}" title="${escapeHTML(tip)}" aria-label="${escapeHTML(`${name}: ${status}`)}">
+      <span class="ndi-side-frame">
+        <img src="${escapeHTML(portraitFor(combatant))}" alt="" draggable="false" onerror="this.onerror=null;this.src='icons/svg/mystery-man.svg'">
+        <span class="ndi-side-name">${escapeHTML(name)}</span>
+        ${resultBadge}
+        ${endedBadge}
+        <span class="ndi-side-flags">${delayedFlag}${timingBadge}</span>
+        ${isLocallyControlledCombatant(combatant) ? `<span class="ndi-side-token" title="${escapeHTML(t("NDI.Portrait.TokenSelected"))}"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></span>` : ""}
+      </span>
+    </button>
+    ${activationTimer}
+    ${actions ? `<span class="ndi-side-actions">${actions}</span>` : ""}
+  </article>`;
+}
+
+function sidebarSectionHTML({ lane, icon, key }, combatants, combat, state, previousSlides) {
+  const acting = state.phase === lane;
+  let progress = "";
+  if (acting && state.lifecycle) {
+    const p = lifecycleProgress(state.lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) });
+    progress = `<span class="ndi-side-progress">${p.ended}/${p.total}</span>`;
+  }
+  const cards = combatants.length
+    ? combatants.map((combatant) => sidebarCardHTML(combatant, lane, state, previousSlides)).join("")
+    : `<span class="ndi-side-empty">${escapeHTML(t("NDI.Sidebar.Empty"))}</span>`;
+  return `<section class="ndi-side-section is-${lane}-section${acting ? " is-acting" : ""}" data-lane="${lane}">
+    <header class="ndi-side-header">
+      <i class="fa-solid ${acting ? "fa-play" : icon}" aria-hidden="true"></i>
+      <span>${escapeHTML(t(key))}</span>
+      ${progress}
+    </header>
+    <div class="ndi-side-cards">${cards}</div>
+  </section>`;
+}
+
+function sidebarPhaseButtonHTML(combat, state) {
+  const lifecycle = state.lifecycle;
+  const busy = lifecycleBusy(state);
+  const label = `${t("NDI.Control.NextPhase")}: ${phaseLabel(nextPhase(state.phase))}`;
+  if (isLifecyclePhase(state.phase) && lifecycle) {
+    if (busy) return "";
+    const progress = lifecycleProgress(lifecycle, { combatantIds: [...combat.combatants].map((c) => c.id) });
+    const complete = lifecycle.status === LIFECYCLE_STATUS.COMPLETE || progress.complete;
+    if (complete) return sidebarIconButton({ action: "advance-phase", icon: "fa-forward-step", label, classes: "is-primary" });
+    // Incomplete: still offered — the guard dialog (when enabled) asks how to finish the phase.
+    return sidebarIconButton({ action: "apply-phase", icon: "fa-forward-step", label });
+  }
+  return sidebarIconButton({ action: "apply-phase", icon: "fa-forward-step", label, classes: "is-primary" });
+}
+
+function sidebarCountdownHTML(state) {
+  const display = formatCountdownDisplay(state.countdown, state.round);
+  if (!display) {
+    return game.user.isGM
+      ? sidebarIconButton({ action: "edit-countdown", icon: "fa-hourglass-start", label: t("NDI.Countdown.Add"), classes: "is-subtle" })
+      : "";
+  }
+  const label = escapeHTML(display.text);
+  const count = display.isNow ? "!" : escapeHTML(String(display.remaining ?? ""));
+  const inner = `<i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><span class="ndi-side-count">${count}</span>`;
+  const cls = `ndi-side-icon ndi-side-countdown${display.isNow ? " is-now" : ""}`;
+  return game.user.isGM
+    ? `<button type="button" class="${cls}" data-action="edit-countdown" title="${label}" aria-label="${escapeHTML(t("NDI.Countdown.Edit"))}: ${label}">${inner}</button>`
+    : `<span class="${cls}" title="${label}" aria-label="${label}">${inner}</span>`;
+}
+
+function sidebarFooterHTML(combat, state) {
+  const round = `<span class="ndi-side-round" title="${escapeHTML(`${t("NDI.Sidebar.Round", { round: state.round })} · ${phaseLabel(state.phase)}`)}">${state.round}</span>`;
+  const countdown = sidebarCountdownHTML(state);
+  // During Initiative the staging panel's bar owns the controls.
+  if (state.phase === PHASES.INITIATIVE) {
+    return `<footer class="ndi-side-footer">${round}${countdown}</footer>`;
+  }
+
+  const buttons = [];
+  let busyPip = "";
+  const lifecycleStatus = state.lifecycle?.status;
+  if (lifecycleBusy(state)) {
+    busyPip = `<span class="ndi-side-icon is-status" title="${escapeHTML(lifecycleStatus === LIFECYCLE_STATUS.ENDING ? t("NDI.Lifecycle.EndingPhase") : t("NDI.Lifecycle.StartingPhase"))}"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i></span>`;
+  } else if (lifecycleStatus === LIFECYCLE_STATUS.ERROR || lifecycleStatus === LIFECYCLE_STATUS.INTERRUPTED) {
+    busyPip = `<span class="ndi-side-icon is-status is-error" title="${escapeHTML(t("NDI.Lifecycle.Interrupted"))}"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>`;
+  }
+
+  // End Turn / Delay for whoever this user can act for right now.
+  let actor = null;
+  if (game.user.isGM) {
+    actor = getCombatant(combat, state.activeCombatantId);
+  } else {
+    const eligible = eligibleOwnedEndTurnCombatants(combat, state);
+    actor = eligible.length === 1 ? eligible[0] : getCombatant(combat, state.activeCombatantId);
+    if (actor && !userCanOwnCombatant(game.user, actor)) actor = null;
+  }
+  if (actor && !isTurnFinished(state, actor.id)) {
+    if (canUserEndTurn(actor, state)) {
+      buttons.push(sidebarIconButton({ action: "end-turn", icon: "fa-check", label: `${t("NDI.Control.EndTurn")}: ${combatantName(actor)}`, combatantId: actor.id, classes: "is-primary" }));
+    }
+    if (state.phase === PHASES.VANGUARD && lifecycleIsOpen(state)) {
+      const delayOk = delayEligibilityFor(actor, state).allowed;
+      buttons.push(sidebarIconButton({ action: "delay", icon: "fa-arrow-down", label: `${delayTooltip(actor, state)}: ${combatantName(actor)}`, combatantId: actor.id, disabled: !delayOk }));
+    }
+  }
+
+  let overflow = "";
+  if (game.user.isGM) {
+    buttons.push(sidebarPhaseButtonHTML(combat, state));
+    buttons.push(sidebarIconButton({ action: "undo", icon: "fa-rotate-left", label: t("NDI.Control.Undo") }));
+    overflow = `<div class="ndi-overflow">
+      <button type="button" class="ndi-side-icon ndi-overflow-toggle" data-action="toggle-overflow" title="${escapeHTML(t("NDI.Control.MoreActions"))}" aria-label="${escapeHTML(t("NDI.Control.MoreActions"))}" aria-haspopup="menu" aria-expanded="false">
+        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+      </button>
+      <div class="ndi-overflow-menu" role="menu" hidden>${gmOverflowItemsHTML(combat, state)}</div>
+    </div>`;
+  }
+
+  return `<footer class="ndi-side-footer">${round}${countdown}${busyPip}${buttons.join("")}${overflow}</footer>`;
+}
+
+function captureSidebarSnapshot() {
+  const root = document.getElementById(SIDEBAR_ID);
+  if (!root) return null;
+  const slides = new Map();
+  root.querySelectorAll(".ndi-side-card[data-combatant-id]").forEach((card) => {
+    slides.set(card.dataset.combatantId, card.dataset.targetSlide ?? card.dataset.slide);
+  });
+  return { slides, scrollTop: root.querySelector(".ndi-side-sections")?.scrollTop ?? 0 };
+}
+
+function resetSidebarPosition(root) {
+  root.style.top = "";
+  root.style.transform = "";
+  // Sit just right of Foundry's scene controls (layers + tools columns) when they exist.
+  const controls = document.getElementById("scene-controls")?.getBoundingClientRect?.();
+  root.style.left = controls && controls.right > 0 && controls.right < window.innerWidth / 3
+    ? `${Math.round(controls.right + 10)}px`
+    : "";
+}
+
+function mountSidebar(combat, state, snapshot) {
+  const groups = sidebarLaneGroups(combat, state);
+  const root = document.createElement("section");
+  root.id = SIDEBAR_ID;
+  root.setAttribute("aria-label", t("NDI.Sidebar.Label"));
+  root.dataset.phase = state.phase;
+  const count = Object.values(groups).reduce((sum, list) => sum + list.length, 0);
+  // Shrink cards gently once the column gets long so it fits without scrolling.
+  const density = Math.max(0.62, Math.min(1, 10 / Math.max(count, 1)));
+  root.style.setProperty("--ndi-portrait-size", `${currentPortraitSize()}px`);
+  root.style.setProperty("--ndi-portrait-scale", String(currentPortraitScalePercent() / 100));
+  root.style.setProperty("--ndi-side-density", String(density));
+
+  const sections = SIDEBAR_LANES
+    .map((meta) => sidebarSectionHTML(meta, groups[meta.lane], combat, state, snapshot?.slides))
+    .join("");
+  root.innerHTML = `<div class="ndi-side-grip ndi-drag-handle" title="${escapeHTML(t("NDI.Sidebar.DragHint"))}">
+      <i class="fa-solid fa-grip-lines" aria-hidden="true"></i>
+    </div>
+    <div class="ndi-side-sections">${sections}</div>
+    ${sidebarFooterHTML(combat, state)}`;
+  mountInterfaceElement(root);
+  resetSidebarPosition(root);
+  restoreDockPosition(root, SIDEBAR_DRAG_KEY);
+  enableDrag(root, { storageKey: SIDEBAR_DRAG_KEY, reset: resetSidebarPosition });
+  bindDockEvents(root, combat, state);
+
+  const list = root.querySelector(".ndi-side-sections");
+  if (list && snapshot?.scrollTop) list.scrollTop = snapshot.scrollTop;
+
+  // Animate from each card's previous slide position to its new one.
+  const cards = [...root.querySelectorAll(".ndi-side-card[data-target-slide]")];
+  if (cards.some((card) => card.dataset.slide !== card.dataset.targetSlide)) {
+    void root.offsetWidth;
+    requestAnimationFrame(() => {
+      for (const card of cards) card.dataset.slide = card.dataset.targetSlide;
+    });
+  }
+  return root;
+}
+
 export function renderDock() {
   stopActivationTimerTicker();
+  const sidebarSnapshot = captureSidebarSnapshot();
   document.getElementById(DOCK_ID)?.remove();
+  document.getElementById(SIDEBAR_ID)?.remove();
   document.getElementById(LAUNCHER_ID)?.remove();
   if (overflowMenuCloser) {
     document.removeEventListener("pointerdown", overflowMenuCloser, true);
@@ -1798,6 +2134,17 @@ export function renderDock() {
     return;
   }
 
+  const layout = currentDockLayout();
+  if (layout === DOCK_LAYOUTS.SIDEBAR) {
+    mountSidebar(combat, state, sidebarSnapshot);
+    // The Initiative phase keeps the roll staging panel; every acting phase is side bar only.
+    if (state.phase !== PHASES.INITIATIVE) {
+      syncActivationTimerTicker(document);
+      updateOpenPromptDC(state.enemyDC);
+      return;
+    }
+  }
+
   const combatants = phaseCombatants(combat, state);
   const root = document.createElement("section");
   root.id = DOCK_ID;
@@ -1818,7 +2165,7 @@ export function renderDock() {
   restoreDockPosition(root);
   enableDrag(root);
   bindDockEvents(root, combat, state);
-  syncActivationTimerTicker(root);
+  syncActivationTimerTicker(document);
   updateOpenPromptDC(state.enemyDC);
 }
 
@@ -1974,6 +2321,7 @@ export function handleInitiativePrompt(prompt) {
 export function removeUI() {
   stopActivationTimerTicker();
   document.getElementById(DOCK_ID)?.remove();
+  document.getElementById(SIDEBAR_ID)?.remove();
   document.getElementById(LAUNCHER_ID)?.remove();
   document.querySelectorAll(`.${MODAL_CLASS}`).forEach((element) => element.remove());
   openPromptIds.clear();

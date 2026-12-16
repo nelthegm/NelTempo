@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Adds an **Initiative Layout** world setting with a new **Side Bar** layout: a vertical column of cutaway portraits split into Vanguard, Enemy, and Rearguard sections.
+- During Initiative the staging panel stays, and rolled players are sorted into the side bar; from Vanguard on only the side bar is shown.
+- Portraits in the acting phase slide halfway out, the claimed combatant slides further with a gold frame, and ended turns tuck back and dim; positions animate between updates.
+- Adds icon-only side bar controls: per-portrait End Turn / Delay / Reopen / placement edit, and a footer with round counter, countdown, End Turn, Delay, Next Phase, Undo, and a GM overflow menu.
+- The side bar is draggable (position saved per client) and defaults to just right of Foundry's scene controls.
+
 ## 0.6.0
 
 - Adds observational real-world timing for canonical NelTempo activation sessions.

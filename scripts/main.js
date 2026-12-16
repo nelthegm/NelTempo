@@ -1,4 +1,4 @@
-import { AUTO_ADVANCE, MODULE_ID, MODULE_TITLE, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS, SOCKET_NAME } from "./constants.js";
+import { AUTO_ADVANCE, DOCK_LAYOUTS, MODULE_ID, MODULE_TITLE, PHASE_BAR_LAYOUTS, REQUESTS, SETTINGS, SOCKET_NAME } from "./constants.js";
 import {
   handleActivationTrackingSettingChanged,
   reconcileActivationTimingAfterCombatantDeletion,
@@ -251,6 +251,20 @@ function registerSettings() {
       [PHASE_BAR_LAYOUTS.FULL]: "NDI.Setting.PhaseBarLayout.Full",
     },
     default: PHASE_BAR_LAYOUTS.AUTO,
+    onChange: renderDock,
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.DOCK_LAYOUT, {
+    name: "NDI.Setting.DockLayout.Name",
+    hint: "NDI.Setting.DockLayout.Hint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      [DOCK_LAYOUTS.CAROUSEL]: "NDI.Setting.DockLayout.Carousel",
+      [DOCK_LAYOUTS.SIDEBAR]: "NDI.Setting.DockLayout.Sidebar",
+    },
+    default: DOCK_LAYOUTS.CAROUSEL,
     onChange: renderDock,
   });
 }

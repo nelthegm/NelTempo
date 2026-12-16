@@ -31,6 +31,8 @@ export const SETTINGS = Object.freeze({
   PHASE_BAR_SCALE: "phaseBarScale",
   /** Client: auto | compact | full phase bar layout. */
   PHASE_BAR_LAYOUT: "phaseBarLayout",
+  /** World: carousel (horizontal dock) | sidebar (vertical cutaway portraits). */
+  DOCK_LAYOUT: "dockLayout",
   /** One-shot client migration from INTERFACE_SCALE → portrait/phase scales. */
   INTERFACE_SCALE_MIGRATED: "interfaceScaleMigratedV034",
   /** off | reminders | native — turn lifecycle automation mode */
@@ -47,6 +49,11 @@ export const PHASE_BAR_LAYOUTS = Object.freeze({
   AUTO: "auto",
   COMPACT: "compact",
   FULL: "full",
+});
+
+export const DOCK_LAYOUTS = Object.freeze({
+  CAROUSEL: "carousel",
+  SIDEBAR: "sidebar",
 });
 
 /** Minimum CSS-pixel hit target for important portrait / bar controls. */
