@@ -6,6 +6,7 @@ import {
   createState,
   delayToRearguard,
   nextPhase,
+  nextPhaseFor,
   normalizeState,
   normalizeUndoRestore,
   phaseForResult,
@@ -25,7 +26,12 @@ assert.equal(phaseForResult(29, 30), PHASES.REARGUARD);
 assert.equal(nextPhase(PHASES.INITIATIVE), PHASES.VANGUARD);
 assert.equal(nextPhase(PHASES.VANGUARD), PHASES.ENEMY);
 assert.equal(nextPhase(PHASES.ENEMY), PHASES.REARGUARD);
-assert.equal(nextPhase(PHASES.REARGUARD), PHASES.INITIATIVE);
+assert.equal(nextPhase(PHASES.REARGUARD), PHASES.HAZARD);
+assert.equal(nextPhase(PHASES.HAZARD), PHASES.INITIATIVE);
+// Without hazards there is no Hazard phase: Rearguard ends the round.
+assert.equal(nextPhaseFor(PHASES.REARGUARD), PHASES.INITIATIVE);
+assert.equal(nextPhaseFor(PHASES.REARGUARD, { hasHazards: true }), PHASES.HAZARD);
+assert.equal(nextPhaseFor(PHASES.ENEMY, { hasHazards: false }), PHASES.REARGUARD);
 
 let state = createState({ round: 1, enemyDC: 30 });
 assert.equal(state.revision, 0);
@@ -156,9 +162,13 @@ for (const entry of histNorm.history) {
   assert.equal(entry.state.results.old, undefined);
 }
 
-// --- Phase order unchanged ---
+// --- Phase order: Hazard sits after Rearguard and is skipped without hazards ---
 assert.deepEqual(
-  [PHASES.INITIATIVE, PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD].map(nextPhase),
+  [PHASES.INITIATIVE, PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD, PHASES.HAZARD].map(nextPhase),
+  [PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD, PHASES.HAZARD, PHASES.INITIATIVE],
+);
+assert.deepEqual(
+  [PHASES.INITIATIVE, PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD].map((phase) => nextPhaseFor(phase)),
   [PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD, PHASES.INITIATIVE],
 );
 

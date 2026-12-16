@@ -25,9 +25,11 @@ import {
   ownedPartyCombatants,
   standardSkillChoices,
   suggestedSkillFor,
+  explorationSkillFor,
   userCanOwnCombatant,
 } from "./utils.js";
 import { MODAL_CLASS, phaseLabel, t } from "./ui-shared.js";
+import { isFollower } from "./groups.js";
 
 export const openPromptIds = new Set();
 
@@ -66,6 +68,11 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
 
   const choices = standardSkillChoices(combatant.actor);
   const selected = promptData?.selectedSkill ?? suggestedSkillFor(combatant, state);
+  // Round 1: say why the skill was picked ("Avoiding Notice → Stealth").
+  const exploration = explorationSkillFor(combatant, { ...state, round: effectiveRound });
+  const explorationHint = exploration && exploration.skill === suggestedSkillFor(combatant, { ...state, round: effectiveRound })
+    ? `<p class="ndi-modal-hint"><i class="fa-solid fa-person-walking" aria-hidden="true"></i> ${escapeHTML(t("NDI.Prompt.ExplorationHint", { activity: exploration.activity, skill: choices.find((c) => c.slug === exploration.skill)?.label ?? exploration.skill }))}</p>`
+    : "";
   const options = choices
     .map((choice) => `<option value="${escapeHTML(choice.slug)}" ${choice.slug === selected ? "selected" : ""}>${escapeHTML(choice.label)}${choice.mod == null ? "" : ` (${choice.mod >= 0 ? "+" : ""}${choice.mod})`}</option>`)
     .join("");
@@ -80,6 +87,7 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
       <label>${escapeHTML(t("NDI.Prompt.Skill"))}
         <select name="skill">${options}</select>
       </label>
+      ${explorationHint}
       <p class="ndi-modal-help">${escapeHTML(t("NDI.Prompt.Help"))}</p>
       <footer>
         <button type="button" data-modal-action="cancel">${escapeHTML(t("NDI.Prompt.Later"))}</button>
@@ -121,6 +129,7 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
         total: result.total,
         skill: result.skill,
         label: result.label,
+        fromExploration: Boolean(exploration && result.skill === exploration.skill),
       });
     } catch (error) {
       console.error(`${MODULE_ID} | Initiative prompt failed`, error);
@@ -150,6 +159,7 @@ export function handleInitiativePrompt(prompt) {
         (combatant) =>
           combatantSide(combatant) === "party" &&
           !isUnavailable(combatant) &&
+          !isFollower(state, combatant.id) &&
           activePlayerOwners(combatant).length === 0,
       )
     : ownedPartyCombatants(combat, game.user);

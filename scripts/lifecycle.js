@@ -46,6 +46,7 @@ const PHASES = Object.freeze({
   VANGUARD: "vanguard",
   ENEMY: "enemy",
   REARGUARD: "rearguard",
+  HAZARD: "hazard",
 });
 
 const PHASE_ORDER = Object.freeze([
@@ -53,10 +54,11 @@ const PHASE_ORDER = Object.freeze([
   PHASES.VANGUARD,
   PHASES.ENEMY,
   PHASES.REARGUARD,
+  PHASES.HAZARD,
 ]);
 
 /** Phases that run start/end turn lifecycle for a roster. */
-export const LIFECYCLE_PHASES = Object.freeze([PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD]);
+export const LIFECYCLE_PHASES = Object.freeze([PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD, PHASES.HAZARD]);
 
 export function isLifecyclePhase(phase) {
   return LIFECYCLE_PHASES.includes(phase);
@@ -1437,6 +1439,8 @@ export function buildRosterIds(combatants, phase) {
     filtered = list.filter((c) => c.phase === PHASES.REARGUARD);
   } else if (phase === PHASES.ENEMY) {
     filtered = list.filter((c) => c.phase === PHASES.ENEMY);
+  } else if (phase === PHASES.HAZARD) {
+    filtered = list.filter((c) => c.phase === PHASES.HAZARD);
   } else {
     filtered = [];
   }

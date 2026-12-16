@@ -106,7 +106,7 @@ Set **Initiative Layout** to **Side Bar** to replace the horizontal carousel wit
 - The footer has the round counter, countdown, and icon-only buttons: End Turn and Delay for the acting combatant, Next Phase, Undo, and a menu with the remaining GM tools.
 - Drag the grip above the column to move it; double-click the grip to reset.
 - Double-click any portrait to move the camera to that token (a GM viewing another scene is taken to the token's scene).
-- Section colours: Vanguard green, Enemy red, Rearguard purple.
+- Section colours: Vanguard green, Enemy red, Rearguard purple, Hazard amber.
 
 ### Phase banners, your-turn cue and portrait status
 
@@ -122,6 +122,34 @@ Set **Initiative Layout** to **Side Bar** to replace the horizontal carousel wit
 - Combatants hidden from the combat tracker are not shown to players at all.
 - With PF2e's **Tokens Determine NPC Name Visibility** on, an NPC whose token name is not shown to players appears as **Unknown Creature** with its token art.
 - Public chat cards use the same masked names.
+
+### Hazard phase
+
+Hazards and traps (PF2e actors of type **hazard**) act in their own **Hazard** phase after Rearguard, before the next round's Initiative. GM only, like the Enemy phase. The phase and its side bar section only exist in combats that have a hazard; without one, Rearguard leads straight to the next round. The GM's placement editor can move any combatant into or out of the Hazard phase. Whole Phase timing reports the Hazard phase total separately.
+
+### Companions
+
+A companion acts on its master's turn and never rolls initiative.
+
+- **PF2e familiars** appear under their master's card automatically. PF2e keeps familiars out of the encounter (they act on the master's turn and PF2e runs their effects at the master's turn start and end), so this card is display only: click it to select the familiar's token, double-click to pan to it. If a familiar is added as a combatant anyway, it is linked to its master like any companion.
+- Anything else (animal companions, eidolons, summons) the GM links by right-clicking its portrait → **Group** → **Companion of …**.
+- The companion's smaller card sits under its master's in the side bar and slides out with it, only not as far. It's always in the master's section, including when the master Delays.
+- Clicking the companion claims the master's turn; the master's End Turn ends the companion's too (each still gets its own PF2e end-of-turn processing).
+- **Detach from group** in the same menu frees it; a detached familiar stays detached for that combat.
+
+### Enemy squads
+
+Several enemies can share one stacked card, e.g. "Goblin Warrior ×3" (players see "Unknown Creature ×3" when names are hidden).
+
+- **Auto Squads** (world setting, off by default) stacks identical enemies (same creature) when NelTempo starts and at each Initiative. The GM menu's **Group identical enemies** does the same on demand.
+- To build one by hand, select the squadmates' tokens, right-click the leader's portrait → **Group** → **Squad with selected tokens**. **Leave squad** pulls one member out to act alone; **Split squad** breaks it up.
+- Clicking the squad selects every member's token for the GM. Claiming any member claims the squad; one End Turn ends every member, and start- and end-of-turn effects still run for each.
+- A mini health bar per member runs along the card's bottom edge.
+- Group changes take effect in the turn order from the next phase.
+
+### Round 1 initiative skill
+
+In the first round only, the initiative prompt pre-selects the skill that matches the character's PF2e exploration activity and says why ("Avoid Notice → Stealth"): Avoid Notice → Stealth, Search or Scout → Perception, Track → Survival. A skill the GM picked for everyone still wins. A roll made this way isn't remembered as the character's usual skill, so round 2 goes back to normal.
 
 ### Joining mid-round
 

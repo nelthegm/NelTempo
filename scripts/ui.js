@@ -21,7 +21,8 @@ import {
   isTextEntryTarget,
   resolvedPhaseBarLayoutNow,
 } from "./presentation.js";
-import { PHASES, nextPhase } from "./state.js";
+import { PHASES } from "./state.js";
+import { LINK_KINDS, followersOf, leaderOf } from "./groups.js";
 import {
   currentPortraitSize,
   getCombat,
@@ -54,6 +55,7 @@ import {
   mountInterfaceElement,
   phaseCombatants,
   restoreDockPosition,
+  upcomingPhase,
   fitToCanvasArea,
   stopActivationTimerTicker,
   syncActivationTimerTicker,
@@ -78,6 +80,40 @@ let overflowMenuCloser = null;
 let canvasAreaWatcher = false;
 
 /** Keep the dock fitted to the map area when the window or Foundry's sidebar changes. */
+/** A familiar's token on the current scene (familiars aren't combatants in PF2e). */
+function familiarToken(actorId) {
+  const actor = game.actors?.get?.(actorId);
+  return actor?.getActiveTokens?.(false, false)?.[0] ?? null;
+}
+
+async function panToActorToken(actorId) {
+  const token = familiarToken(actorId);
+  if (!token || (!game.user.isGM && !token.visible)) return;
+  const center = token.center ?? { x: token.x, y: token.y };
+  try {
+    await canvas.animatePan({ x: center.x, y: center.y, duration: 350 });
+  } catch (_error) {
+    // Panning is a nicety.
+  }
+}
+
+/** GM clicking a squad card selects every member's token, ready to move them. */
+function selectSquadTokens(combat, state, combatantId) {
+  if (!game.user.isGM || !state) return;
+  const leader = leaderOf(state, combatantId);
+  const members = followersOf(state, leader, LINK_KINDS.SQUAD);
+  if (!members.length) return;
+  for (const id of [leader, ...members]) {
+    const combatant = combat?.combatants?.get?.(id);
+    const token = combatant?.token?.object ?? globalThis.canvas?.tokens?.get?.(combatant?.tokenId);
+    try {
+      token?.control?.({ releaseOthers: false });
+    } catch (_error) {
+      // A token on another scene can't be selected; the rest still are.
+    }
+  }
+}
+
 function watchCanvasArea() {
   if (canvasAreaWatcher) return;
   canvasAreaWatcher = true;
@@ -152,6 +188,13 @@ function bindDockEvents(root, combat, state) {
   // Double-click a portrait to bring the camera to its token.
   root.addEventListener("dblclick", (event) => {
     if (event.target.closest("button:not(.ndi-portrait-main):not(.ndi-side-card-main), input, select")) return;
+    const familiarCard = event.target.closest(".ndi-side-card[data-familiar-actor-id]");
+    if (familiarCard) {
+      event.preventDefault();
+      event.stopPropagation();
+      void panToActorToken(familiarCard.dataset.familiarActorId);
+      return;
+    }
     const portrait = event.target.closest(PORTRAIT_CARD_SELECTOR);
     if (!portrait) return;
     event.preventDefault();
@@ -190,6 +233,7 @@ function bindDockEvents(root, combat, state) {
       case "activate-portrait": {
         // Local token navigation first — never gated on claim eligibility.
         await activateCombatantPortrait(combat, combatantId);
+        selectSquadTokens(combat, state, combatantId);
         // Preserve free-order claim when the combatant may currently act.
         const claimCombatant = getCombatant(combat, combatantId);
         if (claimCombatant && canUserClaim(claimCombatant, state) && state.phase !== PHASES.INITIATIVE) {
@@ -210,9 +254,17 @@ function bindDockEvents(root, combat, state) {
       case "prompt":
         await requestAction(REQUESTS.PROMPT);
         break;
+      case "activate-familiar": {
+        const token = familiarToken(target.dataset.actorId);
+        if (token?.isOwner) token.control({ releaseOthers: true });
+        break;
+      }
+      case "group-identical":
+        if (game.user.isGM) await requestAction(REQUESTS.GROUP_IDENTICAL);
+        break;
       case "apply-phase":
       case "advance-phase": {
-        const phase = nextPhase(state.phase);
+        const phase = upcomingPhase(state, combat);
         // Read the world setting live — do not cache from init/render.
         const guard = shouldGuardIncompletePhase();
         if (

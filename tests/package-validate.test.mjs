@@ -39,6 +39,8 @@ for (const file of [
   "scripts/banners.js",
   "scripts/turn-cue.js",
   "scripts/portrait-status.js",
+  "scripts/groups.js",
+  "scripts/groups-combat.js",
   "scripts/ui-shared.js",
   "scripts/ui-carousel.js",
   "scripts/ui-sidebar.js",

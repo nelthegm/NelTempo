@@ -18,6 +18,7 @@ export const PHASES = Object.freeze({
   VANGUARD: "vanguard",
   ENEMY: "enemy",
   REARGUARD: "rearguard",
+  HAZARD: "hazard",
 });
 
 const PHASE_ORDER = Object.freeze([
@@ -25,6 +26,7 @@ const PHASE_ORDER = Object.freeze([
   PHASES.VANGUARD,
   PHASES.ENEMY,
   PHASES.REARGUARD,
+  PHASES.HAZARD,
 ]);
 
 function cloneState(state) {
@@ -41,6 +43,7 @@ export const PLACEMENTS = Object.freeze({
   VANGUARD: "vanguard",
   ENEMY: "enemy",
   REARGUARD: "rearguard",
+  HAZARD: "hazard",
   PENDING: "pending",
 });
 
@@ -470,8 +473,8 @@ export function applyCurrentRoundPlacement(
         at: Date.now(),
       };
     }
-  } else if (targetPhase === PLACEMENTS.ENEMY) {
-    // Enemy placement is placement-map authoritative; clear delayed.
+  } else if (targetPhase === PLACEMENTS.ENEMY || targetPhase === PLACEMENTS.HAZARD) {
+    // Enemy/Hazard placement is placement-map authoritative; clear delayed.
     if (next.delayed) delete next.delayed[id];
   }
 
@@ -672,13 +675,13 @@ export function placeLateArrivals(state, descriptors, { joinOpenPhase = true } =
   let next = cloneState(state);
   const placed = [];
   const joined = [];
-  if (![PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD].includes(next.phase)) {
+  if (![PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD, PHASES.HAZARD].includes(next.phase)) {
     return { state: next, placed, joined };
   }
   for (const descriptor of descriptors ?? []) {
     if (!descriptor?.id || descriptor.available === false) continue;
     const id = String(descriptor.id);
-    const side = descriptor.side === "party" ? "party" : "enemy";
+    const side = ["party", "hazard"].includes(descriptor.side) ? descriptor.side : "enemy";
     let lane = resolveCombatantPlacement(next, id, side);
     if (side === "party" && lane === PLACEMENTS.PENDING) {
       next = applyCurrentRoundPlacement(next, id, PLACEMENTS.REARGUARD, {

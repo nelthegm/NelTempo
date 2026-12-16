@@ -168,6 +168,16 @@ function registerSettings() {
     onChange: remountDock,
   });
 
+  game.settings.register(MODULE_ID, SETTINGS.AUTO_SQUADS, {
+    name: "NDI.Setting.AutoSquads.Name",
+    hint: "NDI.Setting.AutoSquads.Hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false,
+    restricted: true,
+  });
+
   game.settings.register(MODULE_ID, SETTINGS.ENEMY_HEALTH, {
     name: "NDI.Setting.EnemyHealth.Name",
     hint: "NDI.Setting.EnemyHealth.Hint",

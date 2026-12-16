@@ -6,11 +6,13 @@ import { REQUESTS } from "./constants.js";
 import { chooseNelTempoAction, confirmNelTempoAction } from "./confirmation.js";
 import { getCombatantControlsProjection, getPlacementEditorProjection, requestAction } from "./controller.js";
 import { formatCountdownDisplay, sanitizeCountdown } from "./countdown.js";
-import { endCandidates, lifecycleProgress } from "./lifecycle.js";
+import { endCandidates, isLifecyclePhase, lifecycleProgress } from "./lifecycle.js";
+import { LINK_KINDS, followersOf, linkFor } from "./groups.js";
 import { PLACEMENT_MODES, PLACEMENTS } from "./placement-editor.js";
 import { PHASES, resultForCurrentRound } from "./state.js";
 import { sourceLinkedInspection } from "./source-linked-timing.js";
 import {
+  combatantSide,
   escapeHTML,
   getCombat,
   getCombatant,
@@ -188,6 +190,58 @@ async function openLifecycleInspector(combatantId) {
   });
 }
 
+/** GM "Group" section: companion links for the party, squads for enemies. */
+function groupSectionHTML(combat, combatant, actionButton) {
+  const state = getState(combat);
+  if (!state) return "";
+  const link = linkFor(state, combatant.id);
+  const side = combatantSide(combatant);
+  const buttons = [];
+  if (link) {
+    buttons.push(actionButton(
+      "group-unlink",
+      link.kind === LINK_KINDS.SQUAD ? t("NDI.Group.LeaveSquad") : t("NDI.Group.Detach"),
+      true,
+    ));
+  } else if (side === "party") {
+    const masters = [...combat.combatants].filter((candidate) =>
+      candidate.id !== combatant.id && combatantSide(candidate) === "party" && !linkFor(state, candidate.id));
+    if (masters.length) {
+      const options = masters.map((master) => `<option value="${escapeHTML(master.id)}">${escapeHTML(combatantName(master))}</option>`).join("");
+      buttons.push(`<label class="ndi-field">${escapeHTML(t("NDI.Group.CompanionOf"))} <select data-group-master>${options}</select></label>`);
+      buttons.push(actionButton("group-companion", t("NDI.Group.LinkCompanion"), true));
+    }
+  } else {
+    buttons.push(actionButton("group-squad", t("NDI.Group.SquadSelected"), true, t("NDI.Group.SquadSelectedHint")));
+    const squad = followersOf(state, combatant.id, LINK_KINDS.SQUAD);
+    if (squad.length) {
+      buttons.push(actionButton("group-unlink", t("NDI.Group.LeaveSquad"), true));
+      buttons.push(actionButton("group-split", t("NDI.Group.SplitSquad"), true));
+    }
+  }
+  if (!buttons.length) return "";
+  const hint = isLifecyclePhase(state.phase) ? `<p class="ndi-modal-help">${escapeHTML(t("NDI.Group.MidPhaseHint"))}</p>` : "";
+  return `<section><h3>${escapeHTML(t("NDI.Group.Title"))}</h3><div class="ndi-control-grid">${buttons.join("")}</div>${hint}</section>`;
+}
+
+async function runGroupControl(action, combatantId, root) {
+  const combat = getCombat();
+  if (action === "group-companion") {
+    const leaderId = root?.querySelector?.("[data-group-master]")?.value;
+    if (leaderId) await requestAction(REQUESTS.GROUP_COMPANION, { combatantId, leaderId });
+    return;
+  }
+  if (action === "group-squad") {
+    const selected = (globalThis.canvas?.tokens?.controlled ?? [])
+      .map((token) => token.combatant?.id ?? [...combat.combatants].find((c) => c.tokenId === token.id)?.id)
+      .filter(Boolean);
+    await requestAction(REQUESTS.GROUP_SQUAD, { combatantIds: [combatantId, ...selected], leaderId: combatantId });
+    return;
+  }
+  const type = { "group-unlink": REQUESTS.GROUP_UNLINK, "group-split": REQUESTS.GROUP_SPLIT }[action];
+  if (type) await requestAction(type, { combatantId });
+}
+
 export async function openCombatantControls(combatantId) {
   if (!game.user.isGM) return;
   const combat = getCombat();
@@ -222,9 +276,11 @@ export async function openCombatantControls(combatantId) {
       ${placementButton(PLACEMENTS.VANGUARD, t("NDI.Controls.MoveVanguard"))}
       ${placementButton(PLACEMENTS.ENEMY, t("NDI.Controls.MoveEnemy"))}
       ${placementButton(PLACEMENTS.REARGUARD, t("NDI.Controls.MoveRearguard"))}
+      ${placementButton(PLACEMENTS.HAZARD, t("NDI.Controls.MoveHazard"))}
       ${placementButton(PLACEMENTS.PENDING, t("NDI.Controls.ResetAwaiting"), life.resetAwaiting)}
       ${actionButton("edit-initiative", t("NDI.Controls.EditInitiative"), true)}
     </div></section>
+    ${groupSectionHTML(combat, combatant, actionButton)}
     <section><h3>${escapeHTML(t("NDI.Controls.Diagnostics"))}</h3><div class="ndi-control-grid">
       ${actionButton("inspect", t("NDI.Controls.InspectLifecycle"), true)}
     </div></section>
@@ -245,6 +301,11 @@ export async function openCombatantControls(combatantId) {
           if (action === "inspect") {
             dialog.close?.();
             await openLifecycleInspector(combatantId);
+            return;
+          }
+          if (action.startsWith("group-")) {
+            dialog.close?.();
+            await runGroupControl(action, combatantId, root);
             return;
           }
           if (action === "edit-initiative") {

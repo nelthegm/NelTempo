@@ -5,6 +5,19 @@ import {
 } from "./countdown.js";
 import { createGmOnlyChat } from "./gm-chat.js";
 import {
+  LINK_KINDS,
+  followersOf,
+  isFollower,
+  leaderOf,
+  linkFor,
+  orderFollowersAfterLeaders,
+  withCompanionLink,
+  withSquad,
+  withoutLink,
+  withoutSquad,
+} from "./groups.js";
+import { identicalEnemyGroups, withAutoCompanionLinks } from "./groups-combat.js";
+import {
   PHASES,
   beginRoundTransition,
   createState,
@@ -299,7 +312,8 @@ function rosterDescriptors(combat, state) {
     .filter((combatant) => combatant?.id && !isUnavailable(combatant))
     .map((combatant) => {
       const side = combatantSide(combatant);
-      const result = resultForCurrentRound(state, combatant.id);
+      // Followers rank with their leader so a group acts together.
+      const result = resultForCurrentRound(state, leaderOf(state, combatant.id));
       return {
         id: combatant.id,
         side,
@@ -311,7 +325,27 @@ function rosterDescriptors(combat, state) {
 }
 
 function snapshotRoster(combat, state, phase) {
-  return buildRosterIds(rosterDescriptors(combat, state), phase);
+  return orderFollowersAfterLeaders(buildRosterIds(rosterDescriptors(combat, state), phase), state);
+}
+
+/**
+ * Automatic grouping on the GM: familiars join their master, and (with Auto
+ * Squads on) identical enemies stack into squads.
+ */
+function withAutomaticGroups(combat, state) {
+  let next = withAutoCompanionLinks(combat, state).state;
+  if (readSetting(SETTINGS.AUTO_SQUADS, false)) {
+    for (const members of identicalEnemyGroups(combat, next)) next = withSquad(next, members, members[0]);
+  }
+  return next;
+}
+
+function readSetting(key, fallback) {
+  try {
+    return game.settings.get(MODULE_ID, key);
+  } catch (_error) {
+    return fallback;
+  }
 }
 
 function lifecycleDiag(event, combat, state, extra = {}) {
@@ -482,6 +516,7 @@ function phaseDisplayLabel(phase) {
     [PHASES.VANGUARD]: "NDI.Phase.Vanguard",
     [PHASES.ENEMY]: "NDI.Phase.Enemy",
     [PHASES.REARGUARD]: "NDI.Phase.Rearguard",
+    [PHASES.HAZARD]: "NDI.Phase.Hazard",
   }[phase];
   return key ? localize(key) : String(phase ?? "");
 }
@@ -952,8 +987,12 @@ export async function reconcileLateArrivals(combat = getCombat(), { reason = "la
     const state = getState(combat);
     if (!state?.enabled || !isLifecyclePhase(state.phase)) return;
     if (![LIFECYCLE_STATUS.OPEN, LIFECYCLE_STATUS.COMPLETE].includes(state.lifecycle?.status)) return;
-    const result = placeLateArrivals(state, lateArrivalDescriptors(combat));
-    if (!result.placed.length && !result.joined.length) return;
+    const grouped = withAutomaticGroups(combat, state);
+    const result = placeLateArrivals(grouped, lateArrivalDescriptors(combat));
+    if (!result.placed.length && !result.joined.length) {
+      if (grouped !== state) await persistState(combat, grouped, `${reason}-groups`);
+      return;
+    }
     let next = result.state;
     await persistState(combat, next, reason);
     if (result.joined.length) {
@@ -972,6 +1011,64 @@ export function withReactionsRestored(reactionsUsed, combatantIds) {
 }
 
 /** Owner or GM marks a combatant's reaction as used / ready. */
+/** GM grouping: companions under a master, enemies into squads. */
+async function changeGroups(combat, state, payload, requestUser) {
+  if (!requestUser.isGM) throw new Error(localize("NDI.Error.GmOnly"));
+  const live = getState(combat) ?? state;
+  const need = (id) => {
+    const combatant = getCombatant(combat, id);
+    if (!combatant) throw new Error(localize("NDI.Error.CannotAct"));
+    return combatant;
+  };
+  let next;
+  let label;
+  switch (payload.type) {
+    case REQUESTS.GROUP_COMPANION: {
+      const companion = need(payload.combatantId);
+      const master = need(payload.leaderId);
+      if (companion.id === master.id || combatantSide(master) !== "party") throw new Error(localize("NDI.Group.InvalidMaster"));
+      next = withCompanionLink(live, companion.id, master.id);
+      label = `Link ${companion.id} to ${master.id}`;
+      break;
+    }
+    case REQUESTS.GROUP_SQUAD: {
+      const members = [...new Set((payload.combatantIds ?? []).map(String))]
+        .map((id) => getCombatant(combat, id))
+        .filter((combatant) => combatant && combatantSide(combatant) !== "party" && linkFor(live, combatant.id)?.kind !== LINK_KINDS.COMPANION);
+      if (members.length < 2) throw new Error(localize("NDI.Group.NeedTwo"));
+      const leader = members.find((combatant) => combatant.id === String(payload.leaderId)) ?? members[0];
+      next = withSquad(live, members.map((combatant) => combatant.id), leader.id);
+      label = `Squad ${leader.id}`;
+      break;
+    }
+    case REQUESTS.GROUP_UNLINK:
+      need(payload.combatantId);
+      next = withoutLink(live, payload.combatantId);
+      label = `Ungroup ${payload.combatantId}`;
+      break;
+    case REQUESTS.GROUP_SPLIT:
+      need(payload.combatantId);
+      next = withoutSquad(live, payload.combatantId);
+      label = `Split squad ${payload.combatantId}`;
+      break;
+    case REQUESTS.GROUP_IDENTICAL: {
+      const groups = identicalEnemyGroups(combat, live);
+      if (!groups.length) {
+        notify("info", localize("NDI.Group.NoneIdentical"));
+        return;
+      }
+      next = live;
+      for (const members of groups) next = withSquad(next, members, members[0]);
+      label = "Group identical enemies";
+      break;
+    }
+    default:
+      return;
+  }
+  const withUndo = withHistory(live, label);
+  await persistState(combat, { ...withUndo, links: next.links ?? {}, unlinked: next.unlinked ?? {} }, "groups");
+}
+
 async function toggleReaction(combat, state, payload, requestUser) {
   const combatant = getCombatant(combat, payload.combatantId);
   if (!combatant) throw new Error(localize("NDI.Error.CannotAct"));
@@ -1045,10 +1142,15 @@ async function transitionToPhase(combat, state, targetPhase, options = {}) {
       const processRemaining = Boolean(options.processRemaining);
       const force = Boolean(options.force);
 
+      // No hazards, no Hazard phase: Rearguard leads straight to the next round.
+      if (targetPhase === PHASES.HAZARD && !combatHasHazards(combat, state)) {
+        targetPhase = PHASES.INITIATIVE;
+      }
+
       // A delayed current-round turn must be represented in Rearguard's
-      // lifecycle before round advance. Corrupt/orphaned snapshots fail closed;
+      // lifecycle before it closes. Corrupt/orphaned snapshots fail closed;
       // Guard Off may settle them only through the existing safe-skip policy.
-      if (state.phase === PHASES.REARGUARD && targetPhase === PHASES.INITIATIVE) {
+      if (state.phase === PHASES.REARGUARD && [PHASES.HAZARD, PHASES.INITIATIVE].includes(targetPhase)) {
         const unresolved = unresolvedDelayedTurnIds(state);
         const roster = new Set(state.lifecycle?.roster ?? []);
         const orphaned = unresolved.filter((id) => !roster.has(id));
@@ -1238,6 +1340,7 @@ async function startDynamicInitiative(payload = {}) {
     userId: game.user?.id ?? null,
   });
   if (countdown) state.countdown = countdown;
+  Object.assign(state, withAutomaticGroups(combat, state));
 
   await persistState(combat, state, "start");
   await mustUpdateCombat(combat, { round: state.round, turn: null });
@@ -1274,7 +1377,7 @@ async function promptInitiative(combat, state) {
     return;
   }
 
-  const next = withHistory(state, "Prompt initiative");
+  const next = withHistory(withAutomaticGroups(combat, state), "Prompt initiative");
   next.schema = 7;
   for (const combatantId of Object.keys(next.results ?? {})) {
     if (!resultForCurrentRound(next, combatantId)) delete next.results[combatantId];
@@ -1284,6 +1387,8 @@ async function promptInitiative(combat, state) {
 
   for (const combatant of combat.combatants) {
     if (combatantSide(combatant) !== "party" || isUnavailable(combatant)) continue;
+    // Companions don't roll: they act with their master.
+    if (isFollower(next, combatant.id)) continue;
     if (isUnconscious(combatant)) {
       next.results[combatant.id] = {
         total: null,
@@ -1330,20 +1435,24 @@ async function submitInitiativeResult(combat, state, payload, requestUser) {
     throw new Error(localize("NDI.Error.InitiativeAlreadyResolved"));
   }
 
+  const fromExploration = Boolean(payload.fromExploration) && Number(liveState.round ?? 1) === 1;
   const next = submitResult(liveState, combatant.id, {
     total: payload.total,
     skill: payload.skill,
     label: payload.label,
+    remember: !fromExploration,
   });
   await persistState(liveCombat, next, "submit-roll");
-  try {
-    await combatant.actor?.setFlag?.(MODULE_ID, "lastInitiativeSkill", payload.skill);
-  } catch (error) {
-    debug("Unable to remember initiative skill on actor", error);
+  if (!fromExploration) {
+    try {
+      await combatant.actor?.setFlag?.(MODULE_ID, "lastInitiativeSkill", payload.skill);
+    } catch (error) {
+      debug("Unable to remember initiative skill on actor", error);
+    }
   }
 
   const eligible = liveCombat.combatants.filter(
-    (candidate) => combatantSide(candidate) === "party" && !isUnavailable(candidate),
+    (candidate) => combatantSide(candidate) === "party" && !isUnavailable(candidate) && !isFollower(next, candidate.id),
   );
   const complete = eligible.every(
     (candidate) => resultForCurrentRound(next, candidate.id) || isUnconscious(candidate),
@@ -1386,6 +1495,9 @@ async function changePhase(combat, state, payload) {
 
 function canClaimInPhase(combatant, state) {
   if (state.phase === PHASES.ENEMY) return combatantSide(combatant) === "enemy";
+  if (state.phase === PHASES.HAZARD) {
+    return combatantPhase(state, combatant.id, combatantSide(combatant)) === PHASES.HAZARD;
+  }
   if (![PHASES.VANGUARD, PHASES.REARGUARD].includes(state.phase)) return false;
   return combatantSide(combatant) === "party" && combatantPhase(state, combatant.id, "party") === state.phase;
 }
@@ -1400,6 +1512,12 @@ function lifecycleAllowsActions(state) {
 async function claimTurn(combat, state, payload, requestUser) {
   const liveCombat = game.combats?.get?.(combat.id) ?? combat;
   const liveState = getState(liveCombat) ?? state;
+  // A companion or squad member is claimed through its leader.
+  const leaderId = leaderOf(liveState, payload.combatantId);
+  if (leaderId !== String(payload.combatantId) && liveState.lifecycle?.roster?.includes(leaderId)
+    && !isTurnEnded(liveState, leaderId)) {
+    payload = { ...payload, combatantId: leaderId };
+  }
 
   if (!lifecycleAllowsActions(liveState)) {
     throw new Error(localize("NDI.Lifecycle.NotOpen"));
@@ -1413,7 +1531,7 @@ async function claimTurn(combat, state, payload, requestUser) {
   if (!requestUser.isGM && !userCanOwnCombatant(requestUser, combatant)) {
     throw new Error(localize("NDI.Error.NotOwner"));
   }
-  if (liveState.phase === PHASES.ENEMY && !requestUser.isGM) throw new Error(localize("NDI.Error.GmOnlyEnemies"));
+  if ([PHASES.ENEMY, PHASES.HAZARD].includes(liveState.phase) && !requestUser.isGM) throw new Error(localize("NDI.Error.GmOnlyEnemies"));
 
   let next = withHistory(liveState, `Activate ${combatantName(combatant)}`);
   // Free switching: pause the prior combatant's timer without ending their turn.
@@ -1434,6 +1552,23 @@ function isTurnEnded(state, combatantId) {
   const turn = state.lifecycle?.turns?.[combatantId];
   if (turn) return Boolean(turn.ended || turn.skipped);
   return Boolean(state.acted?.[combatantId]);
+}
+
+/**
+ * One End Turn finishes the whole group: each companion or squad member in
+ * the phase gets its own end-of-turn processing (PF2e effects, timers).
+ */
+async function endFollowerTurns(combat, state, leaderId, requestUser) {
+  let next = state;
+  for (const followerId of followersOf(next, leaderId)) {
+    if (!next.lifecycle?.roster?.includes(followerId) || !canEndTurn(next.lifecycle, followerId)) continue;
+    const follower = getCombatant(combat, followerId);
+    if (!follower) continue;
+    const processed = await processIndividualEndTurn(combat, next, followerId, { userId: requestUser.id });
+    if (processed.ok) next = processed.state;
+    else notify("warn", localize("NDI.Lifecycle.EndReviewNeeded", { name: combatantName(follower) }));
+  }
+  return next;
 }
 
 async function endTurn(combat, state, payload, requestUser) {
@@ -1514,6 +1649,7 @@ async function endTurn(combat, state, payload, requestUser) {
       notify("warn", localize("NDI.Lifecycle.EndReviewNeeded", { name: combatantName(combatant) }));
       return;
     }
+    next = await endFollowerTurns(combat, next, combatant.id, requestUser);
 
     if (eligibility.overrideType === TIMING_OVERRIDE.RESUME_CURRENT_ONCE) {
       const consumed = consumeTimingOverride(
@@ -1660,9 +1796,14 @@ async function acknowledgeLifecycleMigration(combat, state, requestUser) {
 }
 
 function nextPhaseValue(phase) {
-  const order = [PHASES.INITIATIVE, PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD];
+  const order = [PHASES.INITIATIVE, PHASES.VANGUARD, PHASES.ENEMY, PHASES.REARGUARD, PHASES.HAZARD];
   const index = order.indexOf(phase);
   return order[(index + 1) % order.length];
+}
+
+/** Does anything in this combat act in the Hazard phase this round? */
+export function combatHasHazards(combat, state) {
+  return rosterDescriptors(combat, state).some((descriptor) => descriptor.phase === PHASES.HAZARD);
 }
 
 function autoAdvanceMode() {
@@ -1946,6 +2087,20 @@ async function delayCombatant(combat, state, payload, requestUser) {
   // Delay pauses observation only. It does not claim or invoke End Turn; the
   // Rearguard claim starts a new activation session for the same actual turn.
   next = finishActivationObservation(next, combatant.id);
+  // Companions delay with their master.
+  for (const followerId of followersOf(next, combatant.id)) {
+    if (!next.lifecycle?.roster?.includes(followerId)) continue;
+    const moved = delayActiveTurnToRearguard({ ...next, activeCombatantId: followerId }, followerId, {
+      userId: requestUser.id,
+    });
+    if (!moved.changed) continue;
+    next = moved.state;
+    if (next.lifecycle?.timing) {
+      next.lifecycle.timing = markPriorityResolved(next.lifecycle.timing, followerId);
+      next.lifecycle.timing = recomputePriorityGate(next.lifecycle.timing, next.lifecycle);
+    }
+  }
+  next.activeCombatantId = null;
   await persistState(combat, next, "delay-rearguard");
   await clearNativeTurn(combat);
   if (next.lifecycle?.status === LIFECYCLE_STATUS.COMPLETE) {
@@ -2858,6 +3013,12 @@ async function dispatchGMRequest(payload) {
       return await timingReconcileRequest(combat, state, requestUser);
     case REQUESTS.REACTION_TOGGLE:
       return await toggleReaction(combat, state, payload, requestUser);
+    case REQUESTS.GROUP_COMPANION:
+    case REQUESTS.GROUP_SQUAD:
+    case REQUESTS.GROUP_UNLINK:
+    case REQUESTS.GROUP_SPLIT:
+    case REQUESTS.GROUP_IDENTICAL:
+      return await changeGroups(combat, state, payload, requestUser);
     case REQUESTS.PLACEMENT_APPLY:
       return await placementApply(combat, state, payload, requestUser);
     case REQUESTS.PLACEMENT_QUEUE:

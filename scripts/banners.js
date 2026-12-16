@@ -25,6 +25,7 @@ export function bannerContent({ phase, round }) {
     vanguard: t("NDI.Banner.Vanguard", "Vanguard"),
     enemy: t("NDI.Banner.Enemy", "Enemy Phase"),
     rearguard: t("NDI.Banner.Rearguard", "Rearguard"),
+    hazard: t("NDI.Banner.Hazard", "Hazards"),
   };
   if (!titles[phase]) return null;
   return {

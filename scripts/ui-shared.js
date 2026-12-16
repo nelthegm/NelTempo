@@ -23,7 +23,8 @@ import {
   retryableStartCandidates,
 } from "./lifecycle.js";
 import { PLACEMENTS } from "./placement-editor.js";
-import { PHASES, combatantPhase, resultForCurrentRound } from "./state.js";
+import { isFollower, linkFor } from "./groups.js";
+import { PHASES, combatantPhase, nextPhaseFor, resultForCurrentRound } from "./state.js";
 import { activationDurationMs, formatActivationDuration, formatActivationDurationAria } from "./activation-timing.js";
 import { isTimingEnforced } from "./timing-service.js";
 import {
@@ -36,6 +37,7 @@ import {
   canUserSeeCombatant,
   combatantSide,
   escapeHTML,
+  getCombat,
   isUnavailable,
   isUnconscious,
   userCanOwnCombatant,
@@ -138,8 +140,20 @@ export function phaseLabel(phase) {
     [PHASES.VANGUARD]: "NDI.Phase.Vanguard",
     [PHASES.ENEMY]: "NDI.Phase.Enemy",
     [PHASES.REARGUARD]: "NDI.Phase.Rearguard",
+    [PHASES.HAZARD]: "NDI.Phase.Hazard",
   }[phase];
   return key ? t(key) : phase;
+}
+
+/** Does anything act in the Hazard phase this round? (GM-facing: counts hidden hazards too.) */
+export function combatHasHazards(combat, state) {
+  return [...(combat?.combatants ?? [])].some((combatant) =>
+    !isUnavailable(combatant) && combatantPhase(state, combatant.id, combatantSide(combatant)) === PHASES.HAZARD);
+}
+
+/** The phase "Next Phase" leads to, skipping Hazard when there are no hazards. */
+export function upcomingPhase(state, combat = getCombat()) {
+  return nextPhaseFor(state.phase, { hasHazards: combatHasHazards(combat, state) });
 }
 
 export function isTurnFinished(state, combatantId) {
@@ -174,11 +188,39 @@ export function displayCombatantIds(combat) {
   return visibleCombatants(combat).map((combatant) => combatant.id);
 }
 
+/**
+ * Ids for "ended/total" text: a squad or a master with companions counts once
+ * (followers end with their leader). Advancement checks keep using
+ * displayCombatantIds so a stuck follower still holds the phase.
+ */
+export function groupedProgressIds(combat, state) {
+  const ids = displayCombatantIds(combat);
+  const visible = new Set(ids);
+  return ids.filter((id) => {
+    const link = linkFor(state, id);
+    return !link || !visible.has(link.leader);
+  });
+}
+
 export function phaseCombatants(combat, state) {
+  return withoutGroupedFollowers(phaseCombatantsAll(combat, state), state);
+}
+
+/** Drop companions/squad members whose leader is already in the list. */
+function withoutGroupedFollowers(combatants, state) {
+  const ids = new Set(combatants.map((combatant) => combatant.id));
+  return combatants.filter((combatant) => {
+    const link = linkFor(state, combatant.id);
+    return !link || !ids.has(link.leader);
+  });
+}
+
+function phaseCombatantsAll(combat, state) {
   const combatants = visibleCombatants(combat).filter((combatant) => !isUnavailable(combatant));
   switch (state.phase) {
     case PHASES.INITIATIVE:
-      return combatants.filter((combatant) => combatantSide(combatant) === "party");
+      // Companions don't roll; they appear with their master once placed.
+      return combatants.filter((combatant) => combatantSide(combatant) === "party" && !isFollower(state, combatant.id));
     case PHASES.VANGUARD:
       return combatants.filter(
         (combatant) => combatantPhase(state, combatant.id, combatantSide(combatant)) === PHASES.VANGUARD,
@@ -191,6 +233,10 @@ export function phaseCombatants(combat, state) {
       return combatants.filter(
         (combatant) => combatantPhase(state, combatant.id, combatantSide(combatant)) === PHASES.REARGUARD,
       );
+    case PHASES.HAZARD:
+      return combatants.filter(
+        (combatant) => combatantPhase(state, combatant.id, combatantSide(combatant)) === PHASES.HAZARD,
+      );
     default:
       return [];
   }
@@ -200,7 +246,7 @@ export function canUserClaim(combatant, state) {
   if (isTurnFinished(state, combatant.id)) return false;
   if (lifecycleBusy(state)) return false;
   // Free switching: another active combatant no longer blocks claim.
-  if (state.phase === PHASES.ENEMY) return game.user.isGM;
+  if (state.phase === PHASES.ENEMY || state.phase === PHASES.HAZARD) return game.user.isGM;
   return game.user.isGM || userCanOwnCombatant(game.user, combatant);
 }
 
@@ -449,6 +495,7 @@ export function gmOverflowItemsHTML(combat, state) {
   items += `<button type="button" data-action="move-active-rearguard" ${state.phase === PHASES.VANGUARD && !busy ? "" : "disabled"}>
     <i class="fa-solid fa-arrow-down"></i> ${escapeHTML(t("NDI.Control.Rearguard"))}
   </button>`;
+  items += `<button type="button" data-action="group-identical"><i class="fa-solid fa-layer-group"></i> ${escapeHTML(t("NDI.Group.GroupIdentical"))}</button>`;
   items += `<button type="button" data-action="undo"><i class="fa-solid fa-rotate-left"></i> ${escapeHTML(t("NDI.Control.Undo"))}</button>`;
   items += `<button type="button" class="ndi-danger" data-action="end-combat"><i class="fa-solid fa-flag-checkered"></i> ${escapeHTML(t("NDI.Control.End"))}</button>`;
   return items;
@@ -626,6 +673,8 @@ export function placementPhaseLabel(phase) {
       return t("NDI.Phase.Enemy");
     case PLACEMENTS.REARGUARD:
       return t("NDI.Phase.Rearguard");
+    case PLACEMENTS.HAZARD:
+      return t("NDI.Phase.Hazard");
     case PLACEMENTS.PENDING:
       return t("NDI.Placement.AwaitingRoll");
     default:

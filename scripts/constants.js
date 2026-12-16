@@ -20,6 +20,7 @@ export const SETTINGS = Object.freeze({
   TURN_CUE: "turnCue",
   PORTRAIT_STATUS: "portraitStatus",
   ENEMY_HEALTH: "enemyHealthForPlayers",
+  AUTO_SQUADS: "autoSquads",
   /** Enforce Grabbed/Restrained/Confused timing restrictions */
   ENFORCE_CONDITION_TIMING: "enforceConditionTiming",
   /** World: observe real-world time spent in canonical NelTempo activations. */
@@ -146,6 +147,11 @@ export const REQUESTS = Object.freeze({
   TIMING_RECONCILE: "timing-reconcile",
   PLACEMENT_APPLY: "placement-apply",
   REACTION_TOGGLE: "reaction-toggle",
+  GROUP_COMPANION: "group-companion",
+  GROUP_SQUAD: "group-squad",
+  GROUP_UNLINK: "group-unlink",
+  GROUP_SPLIT: "group-split",
+  GROUP_IDENTICAL: "group-identical",
   PLACEMENT_QUEUE: "placement-queue",
   PLACEMENT_CANCEL_QUEUE: "placement-cancel-queue",
   COUNTDOWN_SET: "countdown-set",

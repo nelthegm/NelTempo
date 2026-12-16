@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Hazard phase:** hazards and traps act in their own phase after Rearguard, with an amber side bar section, a "HAZARDS" banner and their own total in Whole Phase timing. Skipped entirely in combats without hazards.
+- **Companions:** a character's PF2e familiar is shown under its master automatically (PF2e keeps familiars out of the encounter, so this card is display only); the GM can link any party combatant, such as an animal companion or eidolon, from the portrait menu. Companions don't roll, sit in a smaller card under their master that slides out less far, share the master's lane (including Delay), and end their turn with the master.
+- **Enemy squads:** identical enemies can stack into one "×N" card (new **Auto Squads** setting, a **Group identical enemies** GM menu action, or by hand from selected tokens). Claiming any member claims the squad, one End Turn ends every member, and each member still gets its own start/end-of-turn processing. Members can leave or the squad can be split.
+- **Round 1 initiative skill:** the prompt pre-selects the skill for the character's exploration activity (Avoid Notice → Stealth, Search/Scout → Perception, Track → Survival) and says why. Round 1 only; such a roll isn't remembered as the character's usual skill.
+
 - **Phase banners:** a brief full-width banner ("VANGUARD", "ENEMY PHASE") on every client when a phase starts; only the phase that actually opens shows when auto-advance skips empty ones. Per-device **Phase Banners** setting.
 - **Your turn cue:** a player's own portrait glows while their phase is open and their turn isn't done, with a short core Foundry sound once per phase. Per-device **Your Turn Cue** setting (Glow and Sound / Glow only / Off); never for the GM.
 - **Portrait status:** health bars, condition icons and a reaction marker on side bar and carousel portraits. New **Enemy Health for Players** setting (Vague / Hidden / Exact); party health and the GM's view are always exact. The reaction marker is NelTempo's own: the owner or GM marks it used, and it resets when the combatant's phase opens.

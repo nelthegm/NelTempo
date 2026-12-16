@@ -13,7 +13,7 @@ import { MAX_ACTIVATION_SEGMENT_MS, formatActivationDuration } from "./activatio
 import { tr } from "./i18n.js";
 
 export const MAX_PHASE_RECORDS = 300;
-const PHASE_KINDS = new Set(["vanguard", "enemy", "rearguard"]);
+const PHASE_KINDS = new Set(["vanguard", "enemy", "rearguard", "hazard"]);
 
 function plainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -182,8 +182,9 @@ export function buildPhaseTimingSummary(records, { now = Date.now() } = {}) {
     .map((record) => ({ ...record, durationMs: phaseDurationMs(record, now) }))
     .filter((record) => record.participants.length > 0 && record.durationMs > 0);
 
-  const partyPhases = timed.filter((record) => record.phase !== "enemy");
+  const partyPhases = timed.filter((record) => record.phase === "vanguard" || record.phase === "rearguard");
   const enemyPhases = timed.filter((record) => record.phase === "enemy");
+  const hazardPhases = timed.filter((record) => record.phase === "hazard");
   const byDuration = (a, b) => a.durationMs - b.durationMs || a.round - b.round;
   const sortedParty = [...partyPhases].sort(byDuration);
 
@@ -202,6 +203,7 @@ export function buildPhaseTimingSummary(records, { now = Date.now() } = {}) {
   const sum = (list) => list.reduce((total, record) => nonnegativeInteger(total + record.durationMs), 0);
   const partyTotalMs = sum(partyPhases);
   const enemyTotalMs = sum(enemyPhases);
+  const hazardTotalMs = sum(hazardPhases);
   return {
     fastest: sortedParty[0] ?? null,
     slowest: sortedParty.length > 1 ? sortedParty[sortedParty.length - 1] : null,
@@ -211,7 +213,9 @@ export function buildPhaseTimingSummary(records, { now = Date.now() } = {}) {
     enemyPhaseCount: enemyPhases.length,
     enemyTotalMs,
     enemyAverageMs: enemyPhases.length ? Math.floor(enemyTotalMs / enemyPhases.length) : 0,
-    totalMs: nonnegativeInteger(partyTotalMs + enemyTotalMs),
+    hazardPhaseCount: hazardPhases.length,
+    hazardTotalMs,
+    totalMs: nonnegativeInteger(partyTotalMs + enemyTotalMs + hazardTotalMs),
   };
 }
 
@@ -234,7 +238,7 @@ function phaseLineHTML(title, record) {
 
 export function phaseTimingSummaryHTML(records, options = {}) {
   const summary = buildPhaseTimingSummary(records, options);
-  if (!summary.partyPhaseCount && !summary.enemyPhaseCount) {
+  if (!summary.partyPhaseCount && !summary.enemyPhaseCount && !summary.hazardPhaseCount) {
     return `<section class="ndi-combat-timing-summary">
       <h3>${escapeHTML(tr("NDI.PhaseSummary.Title", "NelTempo — Phase Timing"))}</h3>
       <p>${escapeHTML(tr("NDI.PhaseSummary.None", "No phase timing was recorded."))}</p>
@@ -260,6 +264,7 @@ export function phaseTimingSummaryHTML(records, options = {}) {
     </table>
     <p><strong>${escapeHTML(tr("NDI.PhaseSummary.PartyTotal", "Party total"))}:</strong> ${escapeHTML(tr("NDI.PhaseSummary.Across", "{time} across {phases}", { time: formatActivationDuration(summary.partyTotalMs), phases: phases(summary.partyPhaseCount) }))}</p>
     <p><strong>${escapeHTML(tr("NDI.PhaseSummary.EnemyTotal", "Enemy phase total"))}:</strong> ${escapeHTML(tr("NDI.PhaseSummary.Across", "{time} across {phases}", { time: formatActivationDuration(summary.enemyTotalMs), phases: phases(summary.enemyPhaseCount) }))}${summary.enemyPhaseCount ? ` (${escapeHTML(tr("NDI.PhaseSummary.Average", "average {time}", { time: formatActivationDuration(summary.enemyAverageMs) }))})` : ""}</p>
+    ${summary.hazardPhaseCount ? `<p><strong>${escapeHTML(tr("NDI.PhaseSummary.HazardTotal", "Hazard phase total"))}:</strong> ${escapeHTML(tr("NDI.PhaseSummary.Across", "{time} across {phases}", { time: formatActivationDuration(summary.hazardTotalMs), phases: phases(summary.hazardPhaseCount) }))}</p>` : ""}
     <p><strong>${escapeHTML(tr("NDI.PhaseSummary.CombatTotal", "Combat total"))}:</strong> ${formatActivationDuration(summary.totalMs)}</p>
   </section>`;
 }

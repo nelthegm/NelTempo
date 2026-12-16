@@ -93,7 +93,7 @@ scenario("UI renders names, portraits and lists through the visibility helpers",
   assert.match(ui, /displayPortraitFor as portraitFor/);
   assert.match(ui, /function visibleCombatants\(combat\)[\s\S]*?canUserSeeCombatant/);
   assert.match(ui, /const combatants = visibleCombatants\(combat\)\.filter/);
-  assert.match(ui, /for \(const combatant of visibleCombatants\(combat\)\)/);
+  assert.match(ui, /const visible = visibleCombatants\(combat\);[\s\S]*?for \(const combatant of visible\)/);
   assert.equal(ui.includes("[...combat.combatants].map((c) => c.id)"), false, "progress counts use visible ids");
   const controller = read("scripts/controller.js");
   assert.match(controller, /function safeActivationLabel[\s\S]*?publicCombatantName/);

@@ -100,7 +100,7 @@ scenario("7 combatants keep independent totals", () => {
 
 scenario("8 Enemy NPC activation uses canonical claim", () => {
   const claim = controllerSource.slice(controllerSource.indexOf("async function claimTurn"), controllerSource.indexOf("function isTurnEnded"));
-  assert.match(claim, /liveState\.phase === PHASES\.ENEMY/);
+  assert.match(claim, /\[PHASES\.ENEMY, PHASES\.HAZARD\]\.includes\(liveState\.phase\)/);
   assert.equal((claim.match(/beginActivationObservation/g) ?? []).length, 1);
   assert.match(claim, /finishActivationObservation/);
   assert.equal(claim.includes("OtherActive"), false);

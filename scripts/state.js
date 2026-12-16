@@ -13,6 +13,7 @@ import {
   normalizePlacements,
 } from "./placement-editor.js";
 import { sanitizeCountdown } from "./countdown.js";
+import { sanitizeLinks } from "./groups.js";
 import { selectCombatantInitiativeLane } from "./initiative-lane.js";
 import {
   createSourceLinkedTiming,
@@ -29,6 +30,7 @@ export const PHASES = Object.freeze({
   VANGUARD: "vanguard",
   ENEMY: "enemy",
   REARGUARD: "rearguard",
+  HAZARD: "hazard",
 });
 
 export const PHASE_ORDER = Object.freeze([
@@ -36,6 +38,7 @@ export const PHASE_ORDER = Object.freeze([
   PHASES.VANGUARD,
   PHASES.ENEMY,
   PHASES.REARGUARD,
+  PHASES.HAZARD,
 ]);
 
 /** Map keys whose entries are keyed by combatant id. */
@@ -56,6 +59,15 @@ export function nextPhase(phase) {
   return PHASE_ORDER[(index + 1) % PHASE_ORDER.length];
 }
 
+/**
+ * The phase that actually comes next: the Hazard phase only exists in
+ * combats that have hazards; without them Rearguard leads to Initiative.
+ */
+export function nextPhaseFor(phase, { hasHazards = false } = {}) {
+  const next = nextPhase(phase);
+  return next === PHASES.HAZARD && !hasHazards ? nextPhase(next) : next;
+}
+
 export function createState({ round = 1, enemyDC = 10, suggestedSkill = "perception" } = {}) {
   return {
     schema: SCHEMA_VERSION,
@@ -74,6 +86,8 @@ export function createState({ round = 1, enemyDC = 10, suggestedSkill = "percept
     acted: {},
     delayed: {},
     reactionsUsed: {},
+    links: {},
+    unlinked: {},
     lastSkills: {},
     shields: {},
     /** Active phase lifecycle record, or null during Initiative / idle. */
@@ -231,6 +245,8 @@ export function normalizeState(state, { combatantIds = null, includeHistory = tr
     acted: {},
     delayed: {},
     reactionsUsed: {},
+    links: {},
+    unlinked: {},
     lastSkills: {},
     shields: {},
     lifecycle: null,
@@ -261,6 +277,10 @@ export function normalizeState(state, { combatantIds = null, includeHistory = tr
     if (idSet && !idSet.has(String(combatantId))) continue;
     if (used) next.reactionsUsed[String(combatantId)] = true;
   }
+
+  const groups = sanitizeLinks(source.links, source.unlinked, idSet);
+  next.links = groups.links;
+  next.unlinked = groups.unlinked;
 
   for (const [combatantId, delayed] of Object.entries(source.delayed ?? {})) {
     if (idSet && !idSet.has(String(combatantId))) continue;
@@ -459,7 +479,7 @@ export function setPhase(state, phase) {
   return next;
 }
 
-export function submitResult(state, combatantId, { total, skill, label = skill }) {
+export function submitResult(state, combatantId, { total, skill, label = skill, remember = true }) {
   const next = withHistory(state, `Record initiative for ${combatantId}`);
   next.schema = SCHEMA_VERSION;
   next.results[combatantId] = {
@@ -470,7 +490,9 @@ export function submitResult(state, combatantId, { total, skill, label = skill }
     round: Number(next.round ?? 1),
     at: Date.now(),
   };
-  next.lastSkills[combatantId] = skill;
+  // A round-1 exploration roll (e.g. Stealth from Avoid Notice) isn't the
+  // character's habit, so it doesn't become their "last used" skill.
+  if (remember) next.lastSkills[combatantId] = skill;
   // A Pending placement is an invalidated current-round result. Once a new
   // result resolves, remove that reset marker so the canonical selector can
   // move the card immediately to Vanguard/Rearguard.

@@ -17,7 +17,6 @@ import { currentPhaseBarScalePercent, resolvedPhaseBarLayoutNow } from "./presen
 import {
   PHASES,
   combatantPhase,
-  nextPhase,
   resultForCurrentRound,
 } from "./state.js";
 import { activationDurationMs, formatActivationDuration, formatActivationDurationAria } from "./activation-timing.js";
@@ -60,6 +59,8 @@ import {
   statusFor,
   t,
   timingBadgeLabel,
+  upcomingPhase,
+  groupedProgressIds,
 } from "./ui-shared.js";
 
 function portraitHTML(combatant, state) {
@@ -268,7 +269,7 @@ function phaseProgressHTML(combat, state) {
     return `<div class="ndi-phase-progress is-error" role="status">${escapeHTML(t("NDI.Lifecycle.Interrupted"))}</div>`;
   }
   const progress = lifecycleProgress(state.lifecycle, {
-    combatantIds: displayCombatantIds(combat),
+    combatantIds: groupedProgressIds(combat, state),
   });
   const endedLabel = t("NDI.Lifecycle.EndedProgress", { ended: progress.ended, total: progress.total });
   const reviewLabel =
@@ -290,7 +291,7 @@ function phaseProgressHTML(combat, state) {
 function compactProgressText(combat, state) {
   if (!isLifecyclePhase(state.phase) || !state.lifecycle) return "";
   const progress = lifecycleProgress(state.lifecycle, {
-    combatantIds: displayCombatantIds(combat),
+    combatantIds: groupedProgressIds(combat, state),
   });
   return `${progress.ended}/${progress.total}`;
 }
@@ -316,14 +317,14 @@ function gmPrimaryPhaseButtonHTML(combat, state) {
       </button>`;
     }
     if (!phaseComplete && !busy) {
-      return `<button type="button" data-action="apply-phase" ${progress && !progress.complete ? "disabled" : ""} title="${escapeHTML(phaseLabel(nextPhase(state.phase)))}">
+      return `<button type="button" data-action="apply-phase" ${progress && !progress.complete ? "disabled" : ""} title="${escapeHTML(phaseLabel(upcomingPhase(state)))}">
         <i class="fa-solid fa-forward-step"></i> ${escapeHTML(t("NDI.Control.NextPhase"))}
       </button>`;
     }
     return "";
   }
 
-  return `<button type="button" class="ndi-primary" data-action="apply-phase" title="${escapeHTML(phaseLabel(nextPhase(state.phase)))}">
+  return `<button type="button" class="ndi-primary" data-action="apply-phase" title="${escapeHTML(phaseLabel(upcomingPhase(state)))}">
     <i class="fa-solid fa-forward-step"></i> ${escapeHTML(t("NDI.Control.NextPhase"))}
   </button>`;
 }
@@ -358,7 +359,7 @@ export function bottomBarHTML(combat, state) {
     const playerControls = playerCompactControlsHTML(combat, state);
     const gmControls = game.user.isGM ? gmCompactControlsHTML(combat, state) : "";
     return `<footer class="ndi-bottom-bar ndi-drag-handle is-compact" data-phase-layout="compact" style="--ndi-phase-bar-scale:${phaseScale}" title="${escapeHTML(t("NDI.Dock.DragHint"))}">
-      <div class="ndi-compact-status" title="${escapeHTML(`${t("NDI.Phase." + (state.phase === PHASES.INITIATIVE ? "Initiative" : state.phase === PHASES.VANGUARD ? "Vanguard" : state.phase === PHASES.ENEMY ? "Enemy" : "Rearguard"))}`)}">
+      <div class="ndi-compact-status" title="${escapeHTML(phaseLabel(state.phase))}">
         <span class="ndi-round-phase">${escapeHTML(t("NDI.Dock.RoundShort", { round: state.round }))} · ${escapeHTML(phaseLabel(state.phase))}${progressBit}${dc}</span>
         ${phaseTimerHTML(state)}
         ${countdownPillHTML(state)}
@@ -415,16 +416,16 @@ function gmControlsHTML(combat, state) {
         <i class="fa-solid fa-forward-step"></i> ${escapeHTML(t("NDI.Control.AdvancePhase"))}
       </button>`;
     } else if (!isLifecyclePhase(state.phase) || state.phase === PHASES.INITIATIVE) {
-      phaseButtons += `<button type="button" data-action="apply-phase" title="${escapeHTML(phaseLabel(nextPhase(state.phase)))}">
+      phaseButtons += `<button type="button" data-action="apply-phase" title="${escapeHTML(phaseLabel(upcomingPhase(state)))}">
         <i class="fa-solid fa-forward-step"></i> ${escapeHTML(t("NDI.Control.NextPhase"))}
       </button>`;
     } else if (!phaseComplete && !busy) {
-      phaseButtons += `<button type="button" data-action="apply-phase" ${progress && !progress.complete ? "disabled" : ""} title="${escapeHTML(phaseLabel(nextPhase(state.phase)))}">
+      phaseButtons += `<button type="button" data-action="apply-phase" ${progress && !progress.complete ? "disabled" : ""} title="${escapeHTML(phaseLabel(upcomingPhase(state)))}">
         <i class="fa-solid fa-forward-step"></i> ${escapeHTML(t("NDI.Control.NextPhase"))}
       </button>`;
     }
   } else {
-    phaseButtons = `<button type="button" data-action="apply-phase" title="${escapeHTML(phaseLabel(nextPhase(state.phase)))}">
+    phaseButtons = `<button type="button" data-action="apply-phase" title="${escapeHTML(phaseLabel(upcomingPhase(state)))}">
       <i class="fa-solid fa-forward-step"></i> ${escapeHTML(t("NDI.Control.NextPhase"))}
     </button>`;
   }

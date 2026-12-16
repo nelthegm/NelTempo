@@ -1,4 +1,5 @@
 import { FLAG_STATE, MODULE_ID, SETTINGS } from "./constants.js";
+import { isFollower } from "./groups.js";
 import {
   countPrunedCombatantEntries,
   normalizeState,
@@ -392,6 +393,8 @@ export function activePlayerOwners(combatant) {
 export function combatantSide(combatant) {
   const actor = combatant?.actor;
   if (!actor) return "enemy";
+  // Traps and environmental hazards act in their own phase after Rearguard.
+  if (actor.type === "hazard") return "hazard";
   const alliance = actor.system?.details?.alliance ?? actor.alliance ?? null;
   if (alliance === "party") return "party";
   if (alliance === "opposition") return "enemy";
@@ -511,9 +514,12 @@ export function findCombatantForActor(combat, actor) {
 }
 
 export function ownedPartyCombatants(combat, user = game.user) {
+  const state = getState(combat);
   return combat.combatants.filter(
     (combatant) =>
-      combatantSide(combatant) === "party" && !isUnavailable(combatant) && userCanOwnCombatant(user, combatant),
+      combatantSide(combatant) === "party" && !isUnavailable(combatant) && userCanOwnCombatant(user, combatant)
+      // Companions act with their master and never roll initiative.
+      && !isFollower(state, combatant.id),
   );
 }
 
@@ -541,13 +547,53 @@ export function standardSkillChoices(actor) {
   });
 }
 
+/**
+ * Exploration activities that decide a round-1 initiative skill (PF2e: you
+ * roll the skill tied to what you were doing when the encounter began).
+ */
+export const EXPLORATION_INITIATIVE_SKILLS = Object.freeze({
+  "avoid-notice": "stealth",
+  "track": "survival",
+  "search": "perception",
+  "scout": "perception",
+});
+
+function itemSlug(item) {
+  const slug = item?.slug ?? item?.system?.slug;
+  if (slug) return String(slug);
+  return String(item?.name ?? "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/**
+ * The round-1 skill a character's exploration activity points to.
+ * Only round 1: Avoid Notice, Scout and the rest describe how the encounter
+ * began, not later rounds.
+ * @returns {{skill: string, activity: string}|null}
+ */
+export function explorationSkillFor(combatant, state) {
+  if (Number(state?.round ?? 1) !== 1) return null;
+  const actor = combatant?.actor;
+  const ids = actor?.system?.exploration;
+  if (!Array.isArray(ids) || !ids.length) return null;
+  const valid = new Set(standardSkillChoices(actor).map((choice) => choice.slug));
+  for (const id of ids) {
+    const item = actor.items?.get?.(id);
+    const skill = EXPLORATION_INITIATIVE_SKILLS[itemSlug(item)];
+    if (skill && valid.has(skill)) return { skill, activity: String(item.name ?? itemSlug(item)) };
+  }
+  return null;
+}
+
 export function suggestedSkillFor(combatant, state) {
   const actorFlag = combatant.actor?.getFlag?.(MODULE_ID, "lastInitiativeSkill");
   const remembered = state?.lastSkills?.[combatant.id] ?? actorFlag;
   const suggested = state?.suggestedSkill;
   const choices = standardSkillChoices(combatant.actor);
   const valid = new Set(choices.map((choice) => choice.slug));
+  // A skill the GM picked for everyone wins; otherwise round 1 follows exploration.
   if (suggested && suggested !== "last-used" && valid.has(suggested)) return suggested;
+  const exploration = explorationSkillFor(combatant, state);
+  if (exploration) return exploration.skill;
   if (remembered && valid.has(remembered)) return remembered;
   const actorDefault = combatant.actor?.system?.initiative?.statistic;
   if (actorDefault && valid.has(actorDefault)) return actorDefault;

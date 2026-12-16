@@ -389,6 +389,214 @@ async function main() {
       await player.waitFor(`game.messages.contents.some((m) => m.content.includes('ndi-combat-timing-summary'))`, { label: "summary in player chat" });
     });
 
+    // --- Second encounter: a familiar, a goblin squad, a hazard, Avoid Notice ---
+    let groupIds = null;
+    const req = `const { REQUESTS } = await import('/modules/nel-dynamic-initiative/scripts/constants.js');
+        const { requestAction } = await import('/modules/nel-dynamic-initiative/scripts/controller.js');`;
+
+    await step("second encounter: familiar, identical goblins, a hazard; Avoid Notice", async () => {
+      groupIds = await gm.eval(`
+        const pc = game.actors.get(${JSON.stringify(pcs[0])});
+        const playerUser = game.users.getName('E2E Player');
+        const owl = await Actor.create({ name: 'E2E Owl', type: 'familiar', system: { master: { id: pc.id } },
+          ownership: { [playerUser.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER } });
+        // An animal-companion stand-in: another iconic the player owns, linked by the GM.
+        const iconics = game.packs.get('pf2e.iconics');
+        const used = new Set(game.actors.filter((a) => a.type === 'character').map((a) => a.name));
+        const spare = (await iconics.getIndex({ fields: ['type'] })).find((e) => e.type === 'character' && !used.has(e.name));
+        const wolf = await game.actors.importFromCompendium(iconics, spare._id, { name: 'E2E Companion' }, { renderSheet: false });
+        await wolf.update({ ['ownership.' + playerUser.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER });
+        // Three copies of one of the encounter's enemies make the squad.
+        const goblin = game.actors.get(${JSON.stringify(foes[1])});
+        const hazards = game.packs.get('pf2e.hazards');
+        const hazardIndex = await hazards.getIndex();
+        const hazardEntry = hazardIndex.find((e) => /blade|pillar|pit/i.test(e.name)) ?? hazardIndex.contents[0];
+        const hazard = await game.actors.importFromCompendium(hazards, hazardEntry._id, {}, { renderSheet: false });
+        const actions = game.packs.get('pf2e.actionspf2e');
+        const avoidEntry = (await actions.getIndex()).find((e) => e.name === 'Avoid Notice');
+        const avoid = await actions.getDocument(avoidEntry._id);
+        const [item] = await pc.createEmbeddedDocuments('Item', [avoid.toObject()]);
+        await pc.update({ 'system.exploration': [item.id] });
+        const token = (actor, x, y) => ({ ...actor.prototypeToken.toObject(), actorId: actor.id, x, y });
+        const extra = [token(owl, 400, 1100), token(wolf, 600, 1100), token(hazard, 1500, 600)];
+        // Three of that enemy in total on the scene.
+        const have = canvas.scene.tokens.filter((t) => t.actorId === goblin.id).length;
+        for (let i = have; i < 3; i += 1) extra.push(token(goblin, 1100 + i * 120, 200));
+        await canvas.scene.createEmbeddedDocuments('Token', extra);
+        await game.settings.set('nel-dynamic-initiative', 'autoSquads', true);
+        await TokenDocument.createCombatants(canvas.scene.tokens.contents);
+        await game.dynamicInitiative.start();
+        await new Promise((r) => setTimeout(r, 1200));
+        const wolfCombatant = game.combat.combatants.find((c) => c.actorId === wolf.id);
+        const ownCombatant = game.combat.combatants.find((c) => c.actorId === pc.id);
+        const { REQUESTS } = await import('/modules/nel-dynamic-initiative/scripts/constants.js');
+        const { requestAction } = await import('/modules/nel-dynamic-initiative/scripts/controller.js');
+        await requestAction(REQUESTS.GROUP_COMPANION, { combatantId: wolfCombatant.id, leaderId: ownCombatant.id });
+        await new Promise((r) => setTimeout(r, 500));
+        const byActor = (id) => game.combat.combatants.filter((c) => c.actorId === id).map((c) => c.id);
+        return { own: byActor(pc.id)[0], owl: byActor(owl.id)[0] ?? null, owlActor: owl.id, wolf: byActor(wolf.id)[0], goblins: byActor(goblin.id), hazard: byActor(hazard.id)[0], pcActor: pc.id };`, { label: "second encounter" });
+      const links = await gm.eval(`${ndi}.links`);
+      assert.equal(groupIds.owl, null, "PF2e keeps the familiar out of the encounter");
+      assert.deepEqual(links[groupIds.wolf], { leader: groupIds.own, kind: "companion", side: "party" }, "companion linked to its master");
+      const squadLeader = groupIds.goblins.find((id) => !links[id]);
+      assert.ok(squadLeader, `a squad leader: ${JSON.stringify(links)}`);
+      groupIds.squadLeader = squadLeader;
+      for (const id of groupIds.goblins.filter((g) => g !== squadLeader)) {
+        assert.equal(links[id]?.leader, squadLeader, "identical goblins stacked into one squad");
+      }
+      assert.equal(groupIds.goblins.length, 3);
+    });
+
+    await step("round 1 prompt suggests Stealth for Avoid Notice; the companion gets no prompt", async () => {
+      await gm.eval(`await game.dynamicInitiative.prompt(); return true;`);
+      await player.waitFor(`document.querySelector('.ndi-initiative-modal form')`, { label: "player prompt" });
+      await sleep(1000);
+      const prompt = await player.eval(`({
+        count: document.querySelectorAll('.ndi-initiative-modal').length,
+        skill: document.querySelector('.ndi-initiative-modal select[name=skill]').value,
+        hint: document.querySelector('.ndi-initiative-modal .ndi-modal-hint')?.textContent ?? '',
+        name: document.querySelector('.ndi-initiative-modal h3')?.textContent ?? '',
+      })`);
+      assert.equal(prompt.count, 1, "only the PC is prompted, not the companion");
+      assert.equal(prompt.skill, "stealth");
+      assert.match(prompt.hint, /Avoid Notice/);
+      await player.screenshot(join(artifacts, "player-prompt-avoid-notice.png"));
+      await player.eval(`document.querySelector('.ndi-initiative-modal button[type=submit]').click(); return true;`);
+      for (let i = 0; i < 30; i += 1) {
+        const clicked = await player.eval(`
+          const btn = [...document.querySelectorAll('button')].find((b) => /^Roll\\b/.test(b.textContent.trim()) && !b.closest('.ndi-initiative-modal'));
+          if (btn) { btn.click(); return true; } return false;`);
+        if (clicked) break;
+        if (await gm.eval(`Boolean(${ndi}.results?.[${JSON.stringify(groupIds.own)}])`)) break;
+        await sleep(300);
+      }
+      await gm.waitFor(`${ndi}.results?.[${JSON.stringify(groupIds.own)}]`, { label: "Stealth roll received" });
+      const after = await gm.eval(`({
+        skill: ${ndi}.results[${JSON.stringify(groupIds.own)}].skill,
+        remembered: ${ndi}.lastSkills?.[${JSON.stringify(groupIds.own)}] ?? null,
+        flag: game.actors.get(${JSON.stringify(groupIds.pcActor)}).getFlag('nel-dynamic-initiative', 'lastInitiativeSkill') ?? null,
+      })`);
+      assert.equal(after.skill, "stealth");
+      assert.notEqual(after.remembered, "stealth", "an exploration roll isn't remembered as the habit");
+      assert.notEqual(after.flag, "stealth");
+    });
+
+    const companionCard = () => `document.querySelector('#ndi-sidebar article.is-companion[data-combatant-id="${groupIds.wolf}"]')`;
+    const familiarCard = () => `document.querySelector('#ndi-sidebar article.is-familiar[data-familiar-actor-id="${groupIds.owlActor}"]')`;
+    const masterCard = () => `document.querySelector('#ndi-sidebar article[data-combatant-id="${groupIds.own}"]')`;
+
+    await step("Vanguard: companion and familiar sit under their master and slide out less far", async () => {
+      await gm.eval(`${req}
+        const state = () => ${ndi};
+        const others = game.combat.combatants.filter((c) => c.actor?.type === 'character' && c.id !== ${JSON.stringify(groupIds.own)} && c.id !== ${JSON.stringify(groupIds.wolf)});
+        const totals = [99, 1];
+        for (const [i, c] of others.entries()) {
+          await requestAction(REQUESTS.SUBMIT_ROLL, { combatantId: c.id, promptId: state().promptId, total: totals[i] ?? 1, skill: 'perception', label: 'Perception' });
+          await new Promise((r) => setTimeout(r, 300));
+        }
+        if (state().results?.[${JSON.stringify(groupIds.own)}]?.phase !== 'vanguard') {
+          await requestAction(REQUESTS.PLACEMENT_APPLY, { combatantId: ${JSON.stringify(groupIds.own)}, targetPhase: 'vanguard', mode: 'current-round' });
+        }
+        document.querySelectorAll('.ndi-initiative-modal [data-modal-action="cancel"]').forEach((b) => b.click());
+        await requestAction(REQUESTS.SET_PHASE, { phase: 'vanguard' });
+        return true;`);
+      await gm.waitFor(`${ndi}.phase === 'vanguard' && ${ndi}.lifecycle?.status === 'open'`, { label: "vanguard open" });
+      const roster = await gm.eval(`${ndi}.lifecycle.roster`);
+      const at = roster.indexOf(groupIds.own);
+      assert.equal(roster[at + 1], groupIds.wolf, `companion acts right after its master: ${roster}`);
+      await player.waitFor(`${companionCard()}`, { label: "companion card" });
+      await sleep(800);
+      const layout = await player.eval(`
+        const master = ${masterCard()};
+        const wolf = ${companionCard()};
+        const owl = ${familiarCard()};
+        const shift = (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41;
+        return {
+          order: [master.nextElementSibling === wolf, wolf?.nextElementSibling === owl],
+          sections: [wolf?.closest('.ndi-side-section')?.dataset.lane, owl?.closest('.ndi-side-section')?.dataset.lane],
+          masterShift: shift(master), wolfShift: shift(wolf), owlShift: shift(owl),
+          masterHeight: master.querySelector('.ndi-side-card-main').getBoundingClientRect().height,
+          wolfHeight: wolf.querySelector('.ndi-side-card-main').getBoundingClientRect().height,
+        };`);
+      assert.deepEqual(layout.order, [true, true], `companion then familiar directly under the master: ${JSON.stringify(layout)}`);
+      assert.deepEqual(layout.sections, ["vanguard", "vanguard"]);
+      assert.ok(layout.wolfShift > 0 && layout.wolfShift < layout.masterShift, `slides less far: ${JSON.stringify(layout)}`);
+      assert.ok(layout.owlShift > 0 && layout.owlShift < layout.masterShift, `familiar slides less far: ${JSON.stringify(layout)}`);
+      assert.ok(layout.wolfHeight < layout.masterHeight, "companion card is smaller");
+      await player.screenshot(join(artifacts, "player-companion.png"));
+    });
+
+    await step("ending the master's turn ends the companion's too", async () => {
+      await player.eval(`${masterCard()}.querySelector('.ndi-side-card-main').click(); return true;`);
+      await gm.waitFor(`${ndi}.activeCombatantId === ${JSON.stringify(groupIds.own)}`, { label: "master claimed" });
+      // Clicking the companion claims through its master.
+      await player.waitFor(`${masterCard()}?.querySelector('[data-action="end-turn"]')`, { label: "end turn" });
+      await player.eval(`${masterCard()}.querySelector('[data-action="end-turn"]').click(); return true;`);
+      await gm.waitFor(`await (async () => { const { getCombatantLifecycleStatus } = await import('/modules/nel-dynamic-initiative/scripts/lifecycle.js');
+        const l = ${ndi}.lifecycle; return getCombatantLifecycleStatus(l, ${JSON.stringify(groupIds.own)}).resolvedForAdvancement
+          && getCombatantLifecycleStatus(l, ${JSON.stringify(groupIds.wolf)}).resolvedForAdvancement; })()`, { label: "both turns ended" });
+      await gm.eval(`${req}
+        const { getCombatantLifecycleStatus } = await import('/modules/nel-dynamic-initiative/scripts/lifecycle.js');
+        const state = ${ndi};
+        for (const id of state.lifecycle.roster) {
+          if (getCombatantLifecycleStatus(state.lifecycle, id).resolvedForAdvancement) continue;
+          await requestAction(REQUESTS.CLAIM, { combatantId: id });
+          await requestAction(REQUESTS.END_TURN, { combatantId: id });
+        }
+        return true;`);
+      await gm.waitFor(`${ndi}.phase === 'enemy' && ${ndi}.lifecycle?.status === 'open'`, { label: "enemy phase", timeout: 20000 });
+    });
+
+    await step("Enemy: one stacked squad card; one End Turn ends every goblin", async () => {
+      const squadCard = `document.querySelector('#ndi-sidebar article[data-combatant-id="${groupIds.squadLeader}"]')`;
+      await player.waitFor(`${squadCard}?.dataset.squadSize === '3'`, { label: "player squad card" });
+      const views = {
+        player: await player.eval(`({ name: ${squadCard}.querySelector('.ndi-side-name').textContent, bars: ${squadCard}.querySelectorAll('.ndi-squad-hp').length,
+          members: ${JSON.stringify(groupIds.goblins)}.filter((id) => id !== ${JSON.stringify(groupIds.squadLeader)} && document.querySelector('#ndi-sidebar article[data-combatant-id="' + id + '"]')).length })`),
+        gm: await gm.eval(`${squadCard}.querySelector('.ndi-side-name').textContent`),
+      };
+      assert.match(views.player.name, /^Unknown Creature ×3$/, `player squad name: ${views.player.name}`);
+      assert.equal(views.player.bars, 3, "a health bar per member");
+      assert.equal(views.player.members, 0, "members aren't drawn separately");
+      assert.match(views.gm, /×3$/);
+      const header = await player.eval(`document.querySelector('#ndi-sidebar .is-enemy-section .ndi-side-progress')?.textContent ?? ''`);
+      assert.equal(header, "0/3", "a squad counts once in the phase progress");
+      await player.screenshot(join(artifacts, "player-squad.png"));
+      const follower = groupIds.goblins.find((id) => id !== groupIds.squadLeader);
+      await gm.eval(`${req}
+        await requestAction(REQUESTS.CLAIM, { combatantId: ${JSON.stringify(follower)} });
+        return true;`);
+      await gm.waitFor(`${ndi}.activeCombatantId === ${JSON.stringify(groupIds.squadLeader)}`, { label: "claiming a member claims the squad" });
+      await gm.eval(`${req}
+        await requestAction(REQUESTS.END_TURN, { combatantId: ${JSON.stringify(groupIds.squadLeader)} });
+        return true;`);
+      await gm.waitFor(`await (async () => { const { getCombatantLifecycleStatus } = await import('/modules/nel-dynamic-initiative/scripts/lifecycle.js');
+        const l = ${ndi}.lifecycle; return ${JSON.stringify(groupIds.goblins)}.every((id) => getCombatantLifecycleStatus(l, id).resolvedForAdvancement); })()`,
+      { label: "all three goblins ended" });
+    });
+
+    await step("Hazard phase follows Rearguard, then round 2 skips the exploration hint", async () => {
+      await gm.eval(`${req} if (${ndi}.phase === 'enemy') await requestAction(REQUESTS.END_REMAINING, {}); return true;`);
+      await gm.waitFor(`${ndi}.phase === 'rearguard'`, { label: "rearguard", timeout: 20000 });
+      await gm.eval(`${req} await requestAction(REQUESTS.END_REMAINING, {}); return true;`);
+      await gm.waitFor(`${ndi}.phase === 'hazard' && ${ndi}.lifecycle?.status === 'open'`, { label: "hazard phase", timeout: 20000 });
+      assert.deepEqual(await gm.eval(`${ndi}.lifecycle.roster`), [groupIds.hazard]);
+      await player.waitFor(`document.querySelector('#ndi-sidebar .is-hazard-section.is-acting')`, { label: "player hazard section" });
+      await player.waitFor(`window.__ndiBanners.some((text) => /hazards/i.test(text))`, { label: "Hazards banner" });
+      await player.screenshot(join(artifacts, "player-hazard-phase.png"));
+      await gm.eval(`${req} await requestAction(REQUESTS.END_REMAINING, {}); return true;`);
+      await gm.waitFor(`${ndi}.phase === 'initiative' && ${ndi}.round === 2`, { label: "round 2", timeout: 20000 });
+      await gm.eval(`await game.dynamicInitiative.prompt(); return true;`);
+      await player.waitFor(`document.querySelector('.ndi-initiative-modal form')`, { label: "round 2 prompt" });
+      const prompt = await player.eval(`({ skill: document.querySelector('.ndi-initiative-modal select[name=skill]').value,
+        hint: Boolean(document.querySelector('.ndi-initiative-modal .ndi-modal-hint')) })`);
+      assert.notEqual(prompt.skill, "stealth", "round 2 is back to the usual skill");
+      assert.equal(prompt.hint, false);
+      await player.eval(`document.querySelectorAll('.ndi-initiative-modal [data-modal-action="cancel"]').forEach((b) => b.click()); return true;`);
+      await gm.eval(`document.querySelectorAll('.ndi-initiative-modal [data-modal-action="cancel"]').forEach((b) => b.click()); await game.dynamicInitiative.end(); return true;`);
+      await player.waitFor(`!document.getElementById('ndi-sidebar') && !document.getElementById('ndi-dock')`, { label: "UI closed" });
+    });
+
     await step("no NelTempo errors in either client", async () => {
       const ours = (page) => page.console.filter((entry) =>
         ["error", "exception", "assert"].includes(entry.type) && /nel-dynamic-initiative|NelTempo|ndi-/i.test(`${entry.text} ${entry.url}`));

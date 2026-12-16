@@ -1,7 +1,7 @@
 /**
  * Side Bar layout: vertical cutaway column, its footer, and the compact Initiative stage.
  */
-import { portraitStatusEnabled, portraitStatusStripHTML, reactionPipHTML } from "./portrait-status.js";
+import { healthView, portraitStatusEnabled, portraitStatusStripHTML, reactionPipHTML } from "./portrait-status.js";
 import { shouldGlowYourTurn } from "./turn-cue.js";
 import { formatCountdownDisplay } from "./countdown.js";
 import {
@@ -12,11 +12,11 @@ import {
   LIFECYCLE_STATUS,
 } from "./lifecycle.js";
 import { PLACEMENTS } from "./placement-editor.js";
+import { LINK_KINDS, followersOf, isFollower, linkFor } from "./groups.js";
 import { portraitSrc } from "./dom-patch.js";
 import {
   PHASES,
   combatantPhase,
-  nextPhase,
   resultForCurrentRound,
 } from "./state.js";
 import { activationDurationMs, formatActivationDuration, formatActivationDurationAria } from "./activation-timing.js";
@@ -58,22 +58,30 @@ import {
   t,
   timingBadgeLabel,
   visibleCombatants,
+  upcomingPhase,
+  groupedProgressIds,
 } from "./ui-shared.js";
 
 const SIDEBAR_LANES = Object.freeze([
   { lane: PHASES.VANGUARD, icon: "fa-forward", key: "NDI.Phase.Vanguard" },
   { lane: PHASES.ENEMY, icon: "fa-skull", key: "NDI.Phase.Enemy" },
   { lane: PHASES.REARGUARD, icon: "fa-shield", key: "NDI.Phase.Rearguard" },
+  { lane: PHASES.HAZARD, icon: "fa-triangle-exclamation", key: "NDI.Phase.Hazard", onlyWhenUsed: true },
 ]);
 
 /** Group every available combatant by its current-round lane. Awaiting party members are omitted. */
 export function sidebarLaneGroups(combat, state) {
-  const groups = { [PHASES.VANGUARD]: [], [PHASES.ENEMY]: [], [PHASES.REARGUARD]: [] };
+  const groups = { [PHASES.VANGUARD]: [], [PHASES.ENEMY]: [], [PHASES.REARGUARD]: [], [PHASES.HAZARD]: [] };
   const order = new Map();
   let index = 0;
-  for (const combatant of visibleCombatants(combat)) {
+  const visible = visibleCombatants(combat);
+  const shownLeaders = new Set(visible.filter((combatant) => !isUnavailable(combatant)).map((combatant) => combatant.id));
+  for (const combatant of visible) {
     order.set(combatant.id, index++);
     if (isUnavailable(combatant)) continue;
+    // Companions and squad members are drawn with their leader's card.
+    const link = linkFor(state, combatant.id);
+    if (link && shownLeaders.has(link.leader)) continue;
     const lane = combatantPhase(state, combatant.id, combatantSide(combatant));
     // Unrolled party in an acting phase is placed in Rearguard by the GM's
     // client; show them there meanwhile rather than nowhere.
@@ -153,12 +161,97 @@ function sidebarCardActionsHTML(combatant, state) {
   return `${buttons.join("")}${gmTiming}`;
 }
 
-function sidebarCardHTML(combatant, lane, state, previousSlides) {
+/** Visible, available members of a squad led by this card (leader excluded). */
+function squadMembers(combat, state, leaderId) {
+  return followersOf(state, leaderId, LINK_KINDS.SQUAD)
+    .map((id) => combat?.combatants?.get?.(id))
+    .filter((member) => member && !isUnavailable(member) && visibleCombatants(combat).includes(member));
+}
+
+function squadHealthHTML(members) {
+  if (!portraitStatusEnabled()) return "";
+  const bars = members.map((member) => {
+    const view = healthView(member);
+    if (!view) return "";
+    const tierClass = `is-${view.tier}`;
+    return `<span class="ndi-squad-hp ${tierClass}" title="${escapeHTML(combatantName(member))}"><span style="width:${Math.round(view.ratio * 100)}%"></span></span>`;
+  }).join("");
+  return bars ? `<span class="ndi-squad-health">${bars}</span>` : "";
+}
+
+function sidebarCompanionCardHTML(companion, master, masterSlide, state, previousSlides) {
+  const previous = previousSlides?.get(companion.id) ?? "enter";
+  const slide = isTurnFinished(state, companion.id) && masterSlide !== "rest" ? "done" : masterSlide;
+  const name = combatantName(companion);
+  const tip = `${t("NDI.Group.Companion", { name: combatantName(master) })}\n${name}`;
+  const showStatus = portraitStatusEnabled();
+  const statusStrip = showStatus ? portraitStatusStripHTML(companion) : "";
+  const reactionPip = showStatus
+    ? reactionPipHTML(companion, state, { canToggle: userCanOwnCombatant(game.user, companion) })
+    : "";
+  const edit = game.user.isGM
+    ? `<span class="ndi-side-actions">${sidebarIconButton({ action: "edit-placement", icon: "fa-pen-to-square", label: t("NDI.Placement.Edit"), combatantId: companion.id })}</span>`
+    : "";
+  return `<article class="${portraitClasses(companion, state, "ndi-side-card")} is-companion" data-combatant-id="${companion.id}" data-leader-id="${master.id}" data-slide="${previous}" data-target-slide="${slide}">
+    <button type="button" class="ndi-side-card-main" data-action="activate-portrait" data-combatant-id="${companion.id}" title="${escapeHTML(tip)}" aria-label="${escapeHTML(tip)}">
+      <span class="ndi-side-frame">
+        <img src="${escapeHTML(portraitSrc(portraitFor(companion)))}" alt="" draggable="false">
+        <span class="ndi-side-name"><i class="fa-solid fa-paw" aria-hidden="true"></i> ${escapeHTML(name)}</span>
+        ${statusStrip}
+      </span>
+    </button>
+    ${reactionPip}
+    ${edit}
+  </article>`;
+}
+
+/**
+ * PF2e keeps familiars out of the encounter: they act on their master's turn
+ * and PF2e runs their effects at the master's turn boundaries. Show the
+ * master's familiar under the master's card anyway (display only).
+ */
+export function pf2eFamiliarFor(combat, master) {
+  let familiar = null;
+  try {
+    familiar = master?.actor?.familiar ?? null;
+  } catch (_error) {
+    familiar = null;
+  }
+  if (!familiar || familiar.type !== "familiar") return null;
+  // A familiar that is a combatant after all is drawn through its link instead.
+  if ([...(combat?.combatants ?? [])].some((c) => c.actorId === familiar.id)) return null;
+  return familiar;
+}
+
+function sidebarFamiliarCardHTML(familiar, master, masterSlide, previousSlides) {
+  const key = `familiar-${familiar.id}`;
+  const previous = previousSlides?.get(key) ?? "enter";
+  const name = familiar.name ?? "";
+  const tip = `${t("NDI.Group.Companion", { name: combatantName(master) })}\n${name}`;
+  const token = familiar.getActiveTokens?.(false, true)?.[0] ?? null;
+  const img = token?.texture?.src ?? familiar.img ?? "icons/svg/mystery-man.svg";
+  const statusStrip = portraitStatusEnabled()
+    ? portraitStatusStripHTML({ id: key, actor: familiar, token, hidden: false })
+    : "";
+  return `<article class="ndi-side-card ndi-portrait-familiar is-companion is-familiar" data-familiar-actor-id="${escapeHTML(familiar.id)}" data-companion-key="${key}" data-leader-id="${master.id}" data-slide="${previous}" data-target-slide="${masterSlide}">
+    <button type="button" class="ndi-side-card-main" data-action="activate-familiar" data-actor-id="${escapeHTML(familiar.id)}" title="${escapeHTML(tip)}" aria-label="${escapeHTML(tip)}">
+      <span class="ndi-side-frame">
+        <img src="${escapeHTML(portraitSrc(img))}" alt="" draggable="false">
+        <span class="ndi-side-name"><i class="fa-solid fa-paw" aria-hidden="true"></i> ${escapeHTML(name)}</span>
+        ${statusStrip}
+      </span>
+    </button>
+  </article>`;
+}
+
+function sidebarCardHTML(combatant, lane, state, previousSlides, combat = null) {
   const slide = sidebarSlideFor(combatant, lane, state);
   const previous = previousSlides?.get(combatant.id) ?? "enter";
   const result = resultForCurrentRound(state, combatant.id);
   const life = state.lifecycle ? getCombatantLifecycleStatus(state.lifecycle, combatant.id) : null;
-  const name = combatantName(combatant);
+  const squad = squadMembers(combat, state, combatant.id);
+  const baseName = combatantName(combatant);
+  const name = squad.length ? `${baseName} ×${squad.length + 1}` : baseName;
   const status = statusFor(combatant, state);
   const tip = `${name} · ${status}\n${game.user.isGM ? t("NDI.Portrait.ActivateAndEditTip") : t("NDI.Portrait.ActivateToken")}`;
 
@@ -189,18 +282,31 @@ function sidebarCardHTML(combatant, lane, state, previousSlides) {
   const actions = sidebarCardActionsHTML(combatant, state);
   const pinned = slide === "active" || (!game.user.isGM && canUserEndTurn(combatant, state));
   const showStatus = portraitStatusEnabled();
-  const statusStrip = showStatus ? portraitStatusStripHTML(combatant) : "";
-  const reactionPip = showStatus
+  const statusStrip = showStatus
+    ? (squad.length ? squadHealthHTML([combatant, ...squad]) : portraitStatusStripHTML(combatant))
+    : "";
+  const reactionPip = showStatus && !squad.length
     ? reactionPipHTML(combatant, state, { canToggle: userCanOwnCombatant(game.user, combatant) })
     : "";
   const classes = [
     portraitClasses(combatant, state, "ndi-side-card"),
     `is-lane-${lane}`,
+    squad.length ? "is-squad" : "",
     pinned ? "is-actions-pinned" : "",
     shouldGlowYourTurn(combatant, state) ? "is-your-turn" : "",
   ].filter(Boolean).join(" ");
 
-  return `<article class="${classes}" data-combatant-id="${combatant.id}" data-slide="${previous}" data-target-slide="${slide}">
+  const companions = combat
+    ? followersOf(state, combatant.id, LINK_KINDS.COMPANION)
+      .map((id) => combat.combatants?.get?.(id))
+      .filter((companion) => companion && !isUnavailable(companion) && visibleCombatants(combat).includes(companion))
+      .map((companion) => sidebarCompanionCardHTML(companion, combatant, slide, state, previousSlides))
+      .join("")
+    : "";
+  const familiar = combat ? pf2eFamiliarFor(combat, combatant) : null;
+  const familiarCard = familiar ? sidebarFamiliarCardHTML(familiar, combatant, slide, previousSlides) : "";
+  const squadAttr = squad.length ? ` data-squad-size="${squad.length + 1}"` : "";
+  return `<article class="${classes}" data-combatant-id="${combatant.id}"${squadAttr} data-slide="${previous}" data-target-slide="${slide}">
     <button type="button" class="ndi-side-card-main" data-action="activate-portrait" data-combatant-id="${combatant.id}" title="${escapeHTML(tip)}" aria-label="${escapeHTML(`${name}: ${status}`)}">
       <span class="ndi-side-frame">
         <img src="${escapeHTML(portraitSrc(portraitFor(combatant)))}" alt="" draggable="false">
@@ -215,18 +321,18 @@ function sidebarCardHTML(combatant, lane, state, previousSlides) {
     ${reactionPip}
     ${activationTimer}
     ${actions ? `<span class="ndi-side-actions">${actions}</span>` : ""}
-  </article>`;
+  </article>${companions}${familiarCard}`;
 }
 
 function sidebarSectionHTML({ lane, icon, key }, combatants, combat, state, previousSlides) {
   const acting = state.phase === lane;
   let progress = "";
   if (acting && state.lifecycle) {
-    const p = lifecycleProgress(state.lifecycle, { combatantIds: displayCombatantIds(combat) });
+    const p = lifecycleProgress(state.lifecycle, { combatantIds: groupedProgressIds(combat, state) });
     progress = `<span class="ndi-side-progress">${p.ended}/${p.total}</span>${phaseTimerHTML(state)}`;
   }
   const cards = combatants.length
-    ? combatants.map((combatant) => sidebarCardHTML(combatant, lane, state, previousSlides)).join("")
+    ? combatants.map((combatant) => sidebarCardHTML(combatant, lane, state, previousSlides, combat)).join("")
     : `<span class="ndi-side-empty">${escapeHTML(t("NDI.Sidebar.Empty"))}</span>`;
   return `<section class="ndi-side-section is-${lane}-section${acting ? " is-acting" : ""}" data-lane="${lane}">
     <header class="ndi-side-header">
@@ -241,7 +347,7 @@ function sidebarSectionHTML({ lane, icon, key }, combatants, combat, state, prev
 function sidebarPhaseButtonHTML(combat, state) {
   const lifecycle = state.lifecycle;
   const busy = lifecycleBusy(state);
-  const label = `${t("NDI.Control.NextPhase")}: ${phaseLabel(nextPhase(state.phase))}`;
+  const label = `${t("NDI.Control.NextPhase")}: ${phaseLabel(upcomingPhase(state))}`;
   if (isLifecyclePhase(state.phase) && lifecycle) {
     if (busy) return "";
     const progress = lifecycleProgress(lifecycle, { combatantIds: displayCombatantIds(combat) });
@@ -349,7 +455,8 @@ function sidebarStageCardHTML(combatant, state) {
 
 export function sidebarInitiativeStageHTML(combat, combatants, state) {
   const awaiting = combatants.filter(
-    (combatant) => combatantPhase(state, combatant.id, combatantSide(combatant)) === PLACEMENTS.PENDING,
+    (combatant) => combatantPhase(state, combatant.id, combatantSide(combatant)) === PLACEMENTS.PENDING
+      && !isFollower(state, combatant.id),
   );
   const cards = awaiting.length
     ? awaiting.map((combatant) => sidebarStageCardHTML(combatant, state)).join("")
@@ -364,7 +471,7 @@ export function sidebarInitiativeStageHTML(combat, combatants, state) {
       </label>
       <span class="ndi-stage-divider" aria-hidden="true"></span>
       ${sidebarIconButton({ action: "prompt", icon: "fa-bullhorn", label: t("NDI.Control.PromptInitiative"), classes: "is-primary" })}
-      ${sidebarIconButton({ action: "apply-phase", icon: "fa-forward-step", label: `${t("NDI.Control.NextPhase")}: ${phaseLabel(nextPhase(state.phase))}` })}
+      ${sidebarIconButton({ action: "apply-phase", icon: "fa-forward-step", label: `${t("NDI.Control.NextPhase")}: ${phaseLabel(upcomingPhase(state))}` })}
       ${sidebarIconButton({ action: "undo", icon: "fa-rotate-left", label: t("NDI.Control.Undo") })}
       ${sidebarIconButton({ action: "end-combat", icon: "fa-flag-checkered", label: t("NDI.Control.End"), classes: "is-danger" })}
     </div>`;
@@ -385,8 +492,8 @@ export function captureSidebarSnapshot() {
   const root = document.getElementById(SIDEBAR_ID);
   if (!root) return null;
   const slides = new Map();
-  root.querySelectorAll(".ndi-side-card[data-combatant-id]").forEach((card) => {
-    slides.set(card.dataset.combatantId, card.dataset.targetSlide ?? card.dataset.slide);
+  root.querySelectorAll(".ndi-side-card[data-combatant-id], .ndi-side-card[data-companion-key]").forEach((card) => {
+    slides.set(card.dataset.combatantId ?? card.dataset.companionKey, card.dataset.targetSlide ?? card.dataset.slide);
   });
   return { slides, scrollTop: root.querySelector(".ndi-side-sections")?.scrollTop ?? 0 };
 }
@@ -409,6 +516,8 @@ export function sidebarDensity(groups) {
 
 export function sidebarInnerHTML(combat, state, groups, slides) {
   const sections = SIDEBAR_LANES
+    // The Hazard section only appears in combats that have hazards.
+    .filter((meta) => !meta.onlyWhenUsed || groups[meta.lane]?.length || state.phase === meta.lane)
     .map((meta) => sidebarSectionHTML(meta, groups[meta.lane], combat, state, slides))
     .join("");
   return `<div class="ndi-side-grip ndi-drag-handle" title="${escapeHTML(t("NDI.Sidebar.DragHint"))}">
