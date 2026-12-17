@@ -13,7 +13,7 @@ NelTempo replaces a fixed individual initiative order with four encounter phases
 
 At the end of Rearguard, the GM changes to Initiative. The round advances, global round-transition effects can be resolved, and players roll again.
 
-**Current development version:** 0.6.0 RC4
+**Current development version:** 0.7.0 RC1
 **Current stable version:** 0.5.0
 **Module ID:** `nel-dynamic-initiative` (permanent: kept through 1.0 and beyond so saved combats, world settings, keybindings and macros keep working; the product name is NelTempo)
 **Compatibility:** Foundry VTT V14 (verified 14.371), PF2e 8.1.2+ (verified 8.7.2), Forge VTT hosting. See [Support policy](#support-policy).
@@ -35,12 +35,12 @@ Paste this manifest URL into Forge or Foundry’s module installer:
 https://raw.githubusercontent.com/nelthegm/NelTempo/main/module.json
 ```
 
-This channel currently serves the **0.6.0** implementation build (`v0.6.0-rc4`). Adds GM activation-timer toggle for reactions/pause, plus prior RC fixes. The internal module ID remains `nel-dynamic-initiative`.
+This channel currently serves the **0.7.0** build (`v0.7.0-rc1`): the Side Bar layout, Whole Phase timing, auto-advance, player visibility fixes, phase banners and portrait status, the Hazard phase, companions, enemy squads and the round 1 exploration skill. The internal module ID remains `nel-dynamic-initiative`.
 
 Direct ZIP (fallback):
 
 ```
-https://github.com/nelthegm/NelTempo/releases/download/v0.6.0-rc4/dynamic-initiative.zip
+https://github.com/nelthegm/NelTempo/releases/download/v0.7.0-rc1/dynamic-initiative.zip
 ```
 ### Manual ZIP install
 

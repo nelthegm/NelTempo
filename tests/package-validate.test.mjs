@@ -121,13 +121,13 @@ if (existsSync(zipPath)) {
 
 // package.json test script exists
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-assert.equal(pkg.version, "0.6.0");
+assert.equal(pkg.version, "0.7.0");
 assert.ok(pkg.scripts?.test);
 assert.ok(pkg.scripts?.check);
 const manifest = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
 assert.equal(manifest.id, "nel-dynamic-initiative");
 assert.equal(manifest.title, "NelTempo");
-assert.equal(manifest.version, "0.6.0");
-assert.match(manifest.download, /\/v0\.6\.0-rc4\/dynamic-initiative\.zip$/);
+assert.equal(manifest.version, "0.7.0");
+assert.match(manifest.download, /\/v0\.7\.0-rc1\/dynamic-initiative\.zip$/);
 
 console.log("Dynamic Initiative package-validate tests passed.");

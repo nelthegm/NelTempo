@@ -22,12 +22,12 @@ import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const moduleJson = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
-assert.equal(moduleJson.version, "0.6.0");
+assert.equal(moduleJson.version, "0.7.0");
 assert.equal(moduleJson.id, "nel-dynamic-initiative");
 assert.equal(moduleJson.title, "NelTempo");
 assert.equal(
   moduleJson.download,
-  "https://github.com/nelthegm/NelTempo/releases/download/v0.6.0-rc4/dynamic-initiative.zip",
+  "https://github.com/nelthegm/NelTempo/releases/download/v0.7.0-rc1/dynamic-initiative.zip",
 );
 assert.equal(SETTINGS.INTERFACE_SCALE, "interfaceScale");
 assert.equal(REQUESTS.COUNTDOWN_SET, "countdown-set");

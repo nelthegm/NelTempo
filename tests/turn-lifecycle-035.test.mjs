@@ -41,7 +41,7 @@ import { PHASES, createState, normalizeState } from "../scripts/state.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const moduleJson = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
-assert.equal(moduleJson.version, "0.6.0");
+assert.equal(moduleJson.version, "0.7.0");
 assert.equal(moduleJson.id, MODULE_ID);
 
 // Settings keys

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (RC1)
 
 - **Hazard phase:** hazards and traps act in their own phase after Rearguard, with an amber side bar section, a "HAZARDS" banner and their own total in Whole Phase timing. Skipped entirely in combats without hazards.
 - **Companions:** a character's PF2e familiar is shown under its master automatically (PF2e keeps familiars out of the encounter, so this card is display only); the GM can link any party combatant, such as an animal companion or eidolon, from the portrait menu. Companions don't roll, sit in a smaller card under their master that slides out less far, share the master's lane (including Delay), and end their turn with the master.
