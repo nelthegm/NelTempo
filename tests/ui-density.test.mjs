@@ -10,16 +10,19 @@ import {
 } from "../scripts/constants.js";
 import {
   clampPhaseBarScalePercent,
+  columnBlock,
   clampPortraitScalePercent,
   isTextEntryTarget,
   migrateLegacyInterfaceScale,
   resolvePhaseBarLayout,
+  sidebarLimit,
+  sidebarMiddle,
 } from "../scripts/presentation.js";
 import { readUiSource } from "./ui-source.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const moduleJson = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
-assert.equal(moduleJson.version, "0.7.0");
+assert.equal(moduleJson.version, "0.7.4");
 assert.equal(moduleJson.id, "nel-dynamic-initiative");
 assert.equal(moduleJson.title, "NelTempo");
 assert.equal(
@@ -32,6 +35,38 @@ assert.equal(SETTINGS.PHASE_BAR_SCALE, "phaseBarScale");
 assert.equal(SETTINGS.PHASE_BAR_LAYOUT, "phaseBarLayout");
 assert.equal(SETTINGS.INTERFACE_SCALE, "interfaceScale");
 assert.equal(MIN_CONTROL_HIT_PX, 32);
+
+// The side bar keeps clear of NelChat's panel.
+const sideBox = { left: 98, right: 460, height: 218 };
+const chatAt = (left, top) => ({ left, top, right: left + 420, bottom: top + 270, width: 420 });
+assert.equal(sidebarMiddle(sideBox, undefined, 768), null, "no chat: the middle");
+assert.equal(sidebarMiddle(sideBox, { left: 0, top: 0, right: 0, bottom: 0, width: 0 }, 768), null, "hidden chat: the middle");
+assert.equal(sidebarMiddle(sideBox, chatAt(900, 312), 768), null, "chat beside it: the middle");
+assert.equal(sidebarMiddle(sideBox, chatAt(24, 600), 768), null, "chat well below: the middle");
+assert.equal(sidebarMiddle(sideBox, chatAt(24, 312), 768), 195, "moves up above the chat");
+assert.equal(sidebarMiddle(sideBox, chatAt(24, 60), 768), 447, "moves below a chat at the top");
+assert.equal(sidebarMiddle({ ...sideBox, height: 500 }, chatAt(24, 312), 768), 306, "no room at all: as high as it goes");
+// A list too long for the space beside the panel gets shorter.
+assert.equal(sidebarLimit(sideBox, undefined, 768), null, "no chat: no limit");
+assert.equal(sidebarLimit(sideBox, chatAt(24, 312), 768), null, "fits above: no limit");
+assert.equal(sidebarLimit({ ...sideBox, height: 400 }, chatAt(24, 312), 768), 248, "too long: the space above the chat");
+assert.equal(sidebarLimit({ ...sideBox, height: 500 }, chatAt(24, 60), 768), 422, "or the space below it");
+assert.equal(sidebarLimit({ ...sideBox, height: 700 }, chatAt(900, 312), 768), null, "chat beside it: no limit");
+assert.equal(sidebarLimit({ ...sideBox, height: 700 }, chatAt(24, 200), 600), null, "too little room either way: no limit");
+assert.equal(sidebarMiddle({ ...sideBox, height: 248 }, chatAt(24, 312), 768), 180, "the shortened list fits above");
+
+// In a compact layout the player list counts as well, as one block with a chat header just above it.
+const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+const players = rect(16, 670, 216, 752);
+const header = rect(24, 624, 204, 662);
+assert.deepEqual(columnBlock(sideBox, header, players), rect(16, 624, 216, 752));
+assert.equal(columnBlock(sideBox, undefined, players), players);
+assert.equal(columnBlock(sideBox, header, undefined), header);
+assert.equal(columnBlock(sideBox, undefined, undefined), undefined);
+assert.equal(columnBlock({ left: 300, right: 500 }, header, players), undefined, "both beside it");
+const open = chatAt(24, 298);
+assert.equal(columnBlock(sideBox, open, players), open, "an open panel far above the player list stands alone");
+assert.equal(sidebarLimit({ ...sideBox, height: 700 }, columnBlock(sideBox, header, players), 768), 560, "a long list ends above both");
 
 assert.equal(clampPortraitScalePercent(50), 50);
 assert.equal(clampPortraitScalePercent(100), 100);

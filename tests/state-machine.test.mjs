@@ -10,6 +10,7 @@ import {
   normalizeState,
   normalizeUndoRestore,
   phaseForResult,
+  hasRolled,
   reclassifyResults,
   resultForCurrentRound,
   setPhase,
@@ -47,6 +48,13 @@ assert.equal(resultForCurrentRound(state, "pc1")?.total, 31);
 state.enemyDC = 32;
 state = reclassifyResults(state);
 assert.equal(state.results.pc1.phase, PHASES.REARGUARD);
+
+// Without a roll there is nothing to compare with a new enemy DC: the stored place stays as it is.
+assert.deepEqual([null, { total: null }, { total: "x" }, { total: 0 }, { total: 17 }].map(hasRolled), [false, false, false, true, true]);
+const placed = createState({ enemyDC: 20 });
+placed.results.pc2 = { total: null, skill: null, label: "GM placement", phase: PHASES.VANGUARD, round: 1, forced: true, at: 0 };
+placed.enemyDC = 25;
+assert.equal(reclassifyResults(placed).results.pc2.phase, PHASES.VANGUARD);
 
 state = delayToRearguard(state, "pc1");
 assert.equal(state.delayed.pc1.workflowStatus, "review");

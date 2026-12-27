@@ -1,5 +1,47 @@
 import { MODULE_ID, PHASE_BAR_LAYOUTS, SETTINGS } from "./constants.js";
 
+/**
+ * Where the middle of an unmoved side bar goes. Null means the usual place, the middle of the
+ * screen; otherwise the nearest height that keeps it clear of NelChat's panel.
+ */
+export function sidebarMiddle(box, chat, viewHeight, { gap = 8, topEdge = 56 } = {}) {
+  const middle = viewHeight / 2;
+  const half = box.height / 2;
+  const beside = !(chat?.width > 0) || chat.right <= box.left || chat.left >= box.right;
+  if (beside || chat.top >= middle + half + gap || chat.bottom + gap <= middle - half) return null;
+  const above = chat.top - gap - half;
+  const below = chat.bottom + gap + half;
+  if (above >= topEdge + half) return above;
+  return below + half <= viewHeight - gap ? below : topEdge + half;
+}
+
+/**
+ * What stands in the side bar's column: NelChat's panel, the player list below it, or both as one
+ * block when the list could not stand between them.
+ */
+export function columnBlock(box, chat, players, { apart = 90 } = {}) {
+  const [upper, lower] = [chat, players].map((rect) => (rect?.width > 0 && rect.right > box.left && rect.left < box.right ? rect : null));
+  if (!upper || !lower || upper.bottom + apart < lower.top) return upper ?? lower ?? undefined;
+  const [left, top] = ["left", "top"].map((side) => Math.min(upper[side], lower[side]));
+  const [right, bottom] = ["right", "bottom"].map((side) => Math.max(upper[side], lower[side]));
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
+
+/**
+ * How tall an unmoved side bar may be when it is too tall to fit clear of NelChat's panel. Null
+ * means no limit: it fits somewhere, or what is left beside the panel is too little to be of use.
+ */
+export function sidebarLimit(box, chat, viewHeight, { gap = 8, topEdge = 56, least = 220 } = {}) {
+  if (!(chat?.width > 0) || chat.right <= box.left || chat.left >= box.right) return null;
+  const above = chat.top - gap - topEdge;
+  const below = viewHeight - gap - (chat.bottom + gap);
+  const room = Math.max(above, below);
+  if (box.height <= room || room < least) return null;
+  // A panel far enough down (or up) leaves the middle of the screen free.
+  const clear = chat.top >= (viewHeight + box.height) / 2 + gap || chat.bottom + gap <= (viewHeight - box.height) / 2;
+  return clear ? null : room;
+}
+
 /** Round to nearest step within [min, max]. */
 export function clampScalePercent(value, { min = 50, max = 100, step = 5, fallback = 100 } = {}) {
   const number = Number(value);

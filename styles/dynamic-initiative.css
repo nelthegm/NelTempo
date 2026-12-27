@@ -12,7 +12,7 @@
 .ndi-combat-timing-summary td {
   padding: 3px 5px;
   text-align: left;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+  border-bottom: 1px solid rgba(145, 131, 111, 0.35);
 }
 
 .ndi-combat-timing-summary th:not(:first-child),
@@ -28,12 +28,13 @@ body.ndi-suppress-native-tracker .combat-tracker {
 }
 
 #ndi-dock {
-  --ndi-gold: #d6a62a;
-  --ndi-teal: #34c8c1;
-  --ndi-red: #ba3b42;
-  --ndi-bg: rgba(12, 10, 14, 0.94);
-  --ndi-panel: rgba(28, 23, 30, 0.94);
-  --ndi-muted: #b9b3bd;
+  /* NelQuest palette (shared by NelQuest, NelChat, NelTime, NelAction). "Teal" is now the bright-gold highlight. */
+  --ndi-gold: #c9a962;
+  --ndi-teal: #e0c98a;
+  --ndi-red: #a8544a;
+  --ndi-bg: rgba(14, 12, 10, 0.94);
+  --ndi-panel: rgba(31, 27, 22, 0.94);
+  --ndi-muted: #9c917f;
   --ndi-portrait-scale: 1;
   --ndi-phase-bar-scale: 1;
   /*
@@ -55,11 +56,11 @@ body.ndi-suppress-native-tracker .combat-tracker {
   width: max-content;
   max-width: min(var(--ndi-max-width, 62vw), var(--ndi-fit-width));
   min-width: min(360px, var(--ndi-fit-width));
-  color: #f4f0f4;
+  color: #e6dfd2;
   background: var(--ndi-bg);
-  border: 1px solid rgba(214, 166, 42, 0.7);
-  border-radius: 10px;
-  box-shadow: 0 7px 24px rgba(0, 0, 0, 0.65), 0 0 14px rgba(52, 200, 193, 0.13);
+  border: 1px solid rgba(176, 142, 84, 0.7);
+  border-radius: 6px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.7);
   overflow: hidden;
   backdrop-filter: blur(6px);
   font-family: var(--font-primary, "Signika", sans-serif);
@@ -79,8 +80,8 @@ body.ndi-suppress-native-tracker .combat-tracker {
   gap: 12px;
   min-height: 35px;
   padding: 5px 10px;
-  border-bottom: 1px solid rgba(52, 200, 193, 0.35);
-  background: linear-gradient(90deg, rgba(52, 200, 193, 0.12), rgba(214, 166, 42, 0.1));
+  border-bottom: 1px solid rgba(150, 122, 78, 0.28);
+  background: linear-gradient(180deg, rgba(40, 33, 25, 0.55), transparent);
   cursor: grab;
   user-select: none;
 }
@@ -91,17 +92,19 @@ body.ndi-suppress-native-tracker .combat-tracker {
 
 .ndi-title {
   color: var(--ndi-gold);
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
 }
 
 .ndi-phase {
   text-align: center;
-  color: #fff;
+  color: #f4ecdc;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .ndi-reaction-note {
@@ -151,16 +154,16 @@ body.ndi-suppress-native-tracker .combat-tracker {
 .ndi-portrait.is-active {
   transform: translateY(-4px) scale(1.035);
   border-color: var(--ndi-gold);
-  box-shadow: 0 0 0 2px rgba(214, 166, 42, 0.24), 0 0 16px rgba(214, 166, 42, 0.45);
+  box-shadow: 0 0 0 2px rgba(192, 151, 64, 0.24), 0 0 16px rgba(192, 151, 64, 0.45);
 }
 
 .ndi-portrait.is-vanguard {
-  border-color: rgba(52, 200, 193, 0.8);
+  border-color: rgba(211, 179, 105, 0.8);
 }
 
 .ndi-portrait.is-rearguard,
 .ndi-portrait.is-delayed {
-  border-color: rgba(214, 166, 42, 0.78);
+  border-color: rgba(192, 151, 64, 0.78);
 }
 
 .ndi-portrait.is-acted,
@@ -178,11 +181,11 @@ body.ndi-suppress-native-tracker .combat-tracker {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: #0c0a0e;
+  color: #0e0c0a;
   background: var(--ndi-teal);
   border: 1px solid rgba(255, 255, 255, 0.55);
   font-size: 0.72rem;
-  box-shadow: 0 0 6px rgba(52, 200, 193, 0.55);
+  box-shadow: 0 0 6px rgba(211, 179, 105, 0.55);
 }
 
 .ndi-lifecycle-pip {
@@ -195,39 +198,39 @@ body.ndi-suppress-native-tracker .combat-tracker {
   place-items: center;
   border-radius: 50%;
   font-size: 0.62rem;
-  color: #f4f0e8;
-  background: rgba(18, 16, 22, 0.82);
+  color: #f3efe9;
+  background: rgba(22, 20, 16, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.35);
   pointer-events: none;
 }
 
 .ndi-lifecycle-pip.is-ready {
-  color: #9dffd8;
-  border-color: rgba(52, 200, 193, 0.7);
+  color: #e9d9b3;
+  border-color: rgba(211, 179, 105, 0.7);
 }
 
 .ndi-lifecycle-pip.is-delayed {
-  color: #f0d48a;
-  border-color: rgba(240, 212, 138, 0.8);
-  background: rgba(52, 39, 18, 0.9);
+  color: #dec99c;
+  border-color: rgba(222, 201, 156, 0.8);
+  background: rgba(52, 41, 18, 0.9);
 }
 
 .ndi-lifecycle-pip.is-start-pending,
 .ndi-lifecycle-pip.is-starting {
-  color: #f0d48a;
+  color: #dec99c;
 }
 
 .ndi-lifecycle-pip.is-review {
-  color: #ffb347;
-  background: rgba(60, 28, 12, 0.9);
+  color: #d1b475;
+  background: rgba(56, 31, 16, 0.9);
 }
 
 .ndi-lifecycle-pip.is-ended-pip {
-  color: #9dffd8;
+  color: #e9d9b3;
 }
 
 .ndi-lifecycle-pip.is-skipped {
-  color: #c8c2b8;
+  color: #d2c4ae;
   opacity: 0.85;
 }
 
@@ -245,9 +248,9 @@ body.ndi-suppress-native-tracker .combat-tracker {
   margin: 0;
   padding: 4px 6px;
   border-radius: 5px;
-  border: 1px solid rgba(52, 200, 193, 0.75);
+  border: 1px solid rgba(211, 179, 105, 0.75);
   color: #fff;
-  background: rgba(22, 92, 89, 0.92);
+  background: rgba(88, 70, 26, 0.92);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -258,22 +261,22 @@ body.ndi-suppress-native-tracker .combat-tracker {
 .ndi-end-turn-btn:hover,
 .ndi-end-turn-btn:focus-visible {
   border-color: var(--ndi-teal);
-  box-shadow: 0 0 8px rgba(52, 200, 193, 0.45);
-  outline: 2px solid rgba(52, 200, 193, 0.65);
+  box-shadow: 0 0 8px rgba(211, 179, 105, 0.45);
+  outline: 2px solid rgba(211, 179, 105, 0.65);
   outline-offset: 1px;
 }
 
 .ndi-reopen-turn-btn {
-  border-color: rgba(214, 166, 42, 0.65);
-  background: rgba(70, 52, 18, 0.92);
+  border-color: rgba(192, 151, 64, 0.65);
+  background: rgba(66, 52, 22, 0.92);
   font-weight: 700;
 }
 
 .ndi-reopen-turn-btn:hover,
 .ndi-reopen-turn-btn:focus-visible {
   border-color: var(--ndi-gold);
-  box-shadow: 0 0 8px rgba(214, 166, 42, 0.35);
-  outline: 2px solid rgba(214, 166, 42, 0.55);
+  box-shadow: 0 0 8px rgba(192, 151, 64, 0.35);
+  outline: 2px solid rgba(192, 151, 64, 0.55);
   outline-offset: 1px;
 }
 
@@ -310,7 +313,7 @@ body.ndi-suppress-native-tracker .combat-tracker {
 }
 
 .ndi-phase-progress.is-error {
-  color: #f0a0a4;
+  color: #e1b6af;
 }
 
 .ndi-portrait.is-unconscious {
@@ -334,7 +337,7 @@ body.ndi-suppress-native-tracker .combat-tracker {
 }
 
 .ndi-portrait-main:focus-visible {
-  outline: 2px solid rgba(214, 166, 42, 0.95);
+  outline: 2px solid rgba(192, 151, 64, 0.95);
   outline-offset: 2px;
 }
 
@@ -350,7 +353,7 @@ body.ndi-suppress-native-tracker .combat-tracker {
   margin: 0 auto;
   overflow: hidden;
   border-radius: 5px;
-  background: #111;
+  background: #14120e;
 }
 
 .ndi-image-wrap img {
@@ -366,10 +369,10 @@ body.ndi-suppress-native-tracker .combat-tracker {
   min-width: 3.2em;
   margin-top: 1px;
   padding: 1px 5px;
-  border: 1px solid rgba(214, 166, 42, 0.5);
+  border: 1px solid rgba(192, 151, 64, 0.5);
   border-radius: 999px;
-  color: #f4e4ad;
-  background: rgba(12, 10, 14, 0.78);
+  color: #e8d9b9;
+  background: rgba(14, 12, 10, 0.78);
   font-size: 0.62rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -474,10 +477,10 @@ body.ndi-suppress-native-tracker .combat-tracker {
   min-width: 0;
   margin: 0;
   padding: 4px 8px;
-  border: 1px solid rgba(214, 166, 42, 0.55);
+  border: 1px solid rgba(192, 151, 64, 0.55);
   border-radius: 5px;
   color: #fff;
-  background: rgba(38, 31, 40, 0.96);
+  background: rgba(42, 37, 29, 0.96);
   box-shadow: none;
   font-weight: 700;
   white-space: nowrap;
@@ -488,17 +491,17 @@ body.ndi-suppress-native-tracker .combat-tracker {
 #ndi-launcher:hover,
 .ndi-tracker-launch:hover {
   border-color: var(--ndi-gold);
-  box-shadow: 0 0 8px rgba(214, 166, 42, 0.33);
+  box-shadow: 0 0 8px rgba(192, 151, 64, 0.33);
 }
 
 .ndi-primary {
   border-color: var(--ndi-teal) !important;
-  background: rgba(22, 92, 89, 0.92) !important;
+  background: rgba(88, 70, 26, 0.92) !important;
 }
 
 .ndi-danger {
   border-color: var(--ndi-red) !important;
-  background: rgba(94, 24, 30, 0.92) !important;
+  background: rgba(86, 40, 32, 0.92) !important;
 }
 
 .ndi-field {
@@ -516,7 +519,7 @@ body.ndi-suppress-native-tracker .combat-tracker {
   max-width: 170px;
   height: 28px;
   margin: 0;
-  color: #f8f5f8;
+  color: #f9f7f4;
   background: rgba(0, 0, 0, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
@@ -533,8 +536,13 @@ body.ndi-suppress-native-tracker .combat-tracker {
   top: 8px;
   left: 50%;
   transform: translateX(-50%);
-  border-color: var(--ndi-gold, #d6a62a);
-  background: rgba(12, 10, 14, 0.92);
+  border-color: var(--ndi-gold, #c09740);
+  background: rgba(14, 12, 10, 0.92);
+}
+
+/* NelTime's banner has the same place at the top, in front: start below its dial. */
+.neltime:not(.nt-combat-hidden) ~ #ndi-launcher {
+  top: 97px;
 }
 
 .ndi-tracker-launch {
@@ -562,10 +570,10 @@ body.ndi-suppress-native-tracker .combat-tracker {
   display: grid;
   grid-template-columns: 84px 1fr;
   gap: 8px 12px;
-  color: #f4f0f4;
-  background: rgba(18, 14, 20, 0.98);
-  border: 1px solid #d6a62a;
-  border-radius: 10px;
+  color: #f6f3ee;
+  background: rgba(20, 18, 14, 0.98);
+  border: 1px solid #c09740;
+  border-radius: 6px;
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.75);
 }
 
@@ -577,7 +585,7 @@ body.ndi-suppress-native-tracker .combat-tracker {
 }
 
 .ndi-modal-card > header {
-  color: #d6a62a;
+  color: #c09740;
   font-size: 1.18rem;
   font-weight: 900;
   text-transform: uppercase;
@@ -588,7 +596,7 @@ body.ndi-suppress-native-tracker .combat-tracker {
   width: 84px;
   height: 84px;
   object-fit: cover;
-  border: 1px solid rgba(52, 200, 193, 0.8);
+  border: 1px solid rgba(211, 179, 105, 0.8);
   border-radius: 7px;
 }
 
@@ -605,24 +613,24 @@ body.ndi-suppress-native-tracker .combat-tracker {
 .ndi-modal-card label {
   display: grid;
   gap: 4px;
-  color: #d7d1da;
+  color: #e1d8ca;
   font-weight: 700;
 }
 
 .ndi-modal-card select {
   height: 34px;
   color: #fff;
-  background: #171219;
+  background: #191612;
 }
 
 .ndi-modal-help {
-  color: #aaa2ae;
+  color: #b3aa9d;
   font-size: 0.8rem;
 }
 
 .ndi-modal-hint {
   margin: 0;
-  color: #8fe0b0;
+  color: #b5cda2;
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -657,8 +665,8 @@ body.ndi-suppress-native-tracker .combat-tracker {
 
 /* v0.1.4 — transparent phase staging layout */
 #ndi-dock {
-  --ndi-green: #42b96b;
-  --ndi-rearguard-red: #d2555f;
+  --ndi-green: #78a358;
+  --ndi-rearguard-red: #c47063;
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -684,8 +692,8 @@ body.ndi-suppress-native-tracker .combat-tracker {
   min-height: calc(var(--ndi-portrait-size, 72px) + 79px);
   padding: 5px 6px 7px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 10px;
-  background: rgba(12, 10, 14, 0.34);
+  border-radius: 6px;
+  background: rgba(14, 12, 10, 0.34);
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.34);
   backdrop-filter: blur(3px);
 }
@@ -697,7 +705,7 @@ body.ndi-suppress-native-tracker .combat-tracker {
   justify-content: center;
   gap: 5px;
   margin: 0 0 5px;
-  color: #f8f5f8;
+  color: #f9f7f4;
   font-size: 0.78rem;
   font-weight: 900;
   letter-spacing: 0.055em;
@@ -717,13 +725,13 @@ body.ndi-suppress-native-tracker .combat-tracker {
 }
 
 .ndi-initiative-zone.is-vanguard-zone {
-  border-color: rgba(66, 185, 107, 0.82);
-  background: linear-gradient(90deg, rgba(32, 112, 61, 0.30), rgba(12, 10, 14, 0.22));
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.34), inset 0 0 18px rgba(66, 185, 107, 0.10);
+  border-color: rgba(120, 163, 88, 0.82);
+  background: linear-gradient(90deg, rgba(69, 94, 50, 0.30), rgba(14, 12, 10, 0.22));
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.34), inset 0 0 18px rgba(120, 163, 88, 0.10);
 }
 
 .ndi-initiative-zone.is-vanguard-zone .ndi-zone-title {
-  color: #8ce2a9;
+  color: #b4cda1;
 }
 
 .ndi-initiative-zone.is-vanguard-zone .ndi-zone-portraits {
@@ -731,12 +739,12 @@ body.ndi-suppress-native-tracker .combat-tracker {
 }
 
 .ndi-initiative-zone.is-awaiting-zone {
-  border-color: rgba(214, 166, 42, 0.48);
-  background: rgba(12, 10, 14, 0.28);
+  border-color: rgba(192, 151, 64, 0.48);
+  background: rgba(14, 12, 10, 0.28);
 }
 
 .ndi-initiative-zone.is-awaiting-zone .ndi-zone-title {
-  color: #e7c774;
+  color: #d6bc85;
 }
 
 .ndi-initiative-zone.is-awaiting-zone .ndi-zone-portraits {
@@ -744,13 +752,13 @@ body.ndi-suppress-native-tracker .combat-tracker {
 }
 
 .ndi-initiative-zone.is-rearguard-zone {
-  border-color: rgba(210, 85, 95, 0.82);
-  background: linear-gradient(270deg, rgba(126, 35, 43, 0.31), rgba(12, 10, 14, 0.22));
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.34), inset 0 0 18px rgba(210, 85, 95, 0.10);
+  border-color: rgba(196, 112, 99, 0.82);
+  background: linear-gradient(270deg, rgba(117, 54, 44, 0.31), rgba(14, 12, 10, 0.22));
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.34), inset 0 0 18px rgba(196, 112, 99, 0.10);
 }
 
 .ndi-initiative-zone.is-rearguard-zone .ndi-zone-title {
-  color: #f0a0a7;
+  color: #e1b6af;
 }
 
 .ndi-initiative-zone.is-rearguard-zone .ndi-zone-portraits {
@@ -791,20 +799,20 @@ body.ndi-suppress-native-tracker .combat-tracker {
 }
 
 .ndi-portrait {
-  background: rgba(22, 18, 25, 0.82);
+  background: rgba(25, 22, 18, 0.82);
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(3px);
 }
 
 .ndi-portrait.is-vanguard {
-  border-color: rgba(66, 185, 107, 0.92);
-  box-shadow: 0 0 0 1px rgba(66, 185, 107, 0.18), 0 5px 14px rgba(0, 0, 0, 0.42);
+  border-color: rgba(120, 163, 88, 0.92);
+  box-shadow: 0 0 0 1px rgba(120, 163, 88, 0.18), 0 5px 14px rgba(0, 0, 0, 0.42);
 }
 
 .ndi-portrait.is-rearguard,
 .ndi-portrait.is-delayed {
-  border-color: rgba(210, 85, 95, 0.92);
-  box-shadow: 0 0 0 1px rgba(210, 85, 95, 0.16), 0 5px 14px rgba(0, 0, 0, 0.42);
+  border-color: rgba(196, 112, 99, 0.92);
+  box-shadow: 0 0 0 1px rgba(196, 112, 99, 0.16), 0 5px 14px rgba(0, 0, 0, 0.42);
 }
 
 .ndi-bottom-bar {
@@ -819,9 +827,9 @@ body.ndi-suppress-native-tracker .combat-tracker {
   justify-content: center;
   flex-wrap: nowrap;
   gap: 4px;
-  color: #f4f0f4;
-  background: rgba(12, 10, 14, 0.74);
-  border: 1px solid rgba(214, 166, 42, 0.55);
+  color: #f6f3ee;
+  background: rgba(14, 12, 10, 0.74);
+  border: 1px solid rgba(192, 151, 64, 0.55);
   border-radius: 8px;
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.50);
   backdrop-filter: blur(5px);
@@ -867,7 +875,7 @@ body.ndi-suppress-native-tracker .combat-tracker {
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 6px;
   color: #fff;
-  background: rgba(28, 23, 30, 0.94);
+  background: rgba(31, 27, 22, 0.94);
 }
 
 .ndi-overflow-menu {
@@ -881,9 +889,9 @@ body.ndi-suppress-native-tracker .combat-tracker {
   min-width: 12rem;
   max-width: min(18rem, 70vw);
   padding: 6px;
-  border: 1px solid rgba(214, 166, 42, 0.55);
+  border: 1px solid rgba(192, 151, 64, 0.55);
   border-radius: 8px;
-  background: rgba(12, 10, 14, 0.96);
+  background: rgba(14, 12, 10, 0.96);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
 }
 
@@ -951,10 +959,10 @@ body.ndi-suppress-native-tracker .combat-tracker {
   max-width: min(18rem, 42vw);
   margin: 0;
   padding: 3px 8px;
-  border: 1px solid rgba(214, 166, 42, 0.75);
+  border: 1px solid rgba(192, 151, 64, 0.75);
   border-radius: 999px;
-  background: rgba(72, 48, 12, 0.88);
-  color: #ffe7a8;
+  background: rgba(63, 50, 21, 0.88);
+  color: #e9dbbe;
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -978,9 +986,9 @@ button.ndi-countdown-pill {
 }
 
 .ndi-countdown-pill.is-now {
-  border-color: rgba(255, 120, 72, 0.95);
-  background: rgba(92, 28, 18, 0.92);
-  color: #ffd7c4;
+  border-color: rgba(214, 150, 113, 0.95);
+  background: rgba(80, 37, 30, 0.92);
+  color: #f2ddd1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -992,15 +1000,15 @@ button.ndi-countdown-pill {
 @keyframes ndi-countdown-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 120, 72, 0);
+    box-shadow: 0 0 0 0 rgba(214, 150, 113, 0);
   }
   50% {
-    box-shadow: 0 0 0 3px rgba(255, 120, 72, 0.28);
+    box-shadow: 0 0 0 3px rgba(214, 150, 113, 0.28);
   }
 }
 
 .ndi-portrait.is-token-controlled {
-  outline: 2px solid rgba(92, 180, 255, 0.95);
+  outline: 2px solid rgba(143, 171, 204, 0.95);
   outline-offset: 1px;
 }
 
@@ -1015,9 +1023,9 @@ button.ndi-countdown-pill {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: rgba(12, 24, 40, 0.9);
-  border: 1px solid rgba(92, 180, 255, 0.95);
-  color: #b8e0ff;
+  background: rgba(16, 25, 36, 0.9);
+  border: 1px solid rgba(143, 171, 204, 0.95);
+  color: #cedbe9;
   font-size: 0.55rem;
   pointer-events: none;
 }
@@ -1119,9 +1127,9 @@ button.ndi-countdown-pill {
   bottom: 4px;
   padding: 2px 4px;
   border-radius: 4px;
-  background: rgba(8, 6, 10, 0.88);
-  border: 1px solid rgba(214, 166, 42, 0.65);
-  color: #f0e6c8;
+  background: rgba(9, 8, 7, 0.88);
+  border: 1px solid rgba(192, 151, 64, 0.65);
+  color: #eee2cb;
   font-size: 0.58rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -1132,21 +1140,21 @@ button.ndi-countdown-pill {
 
 /* Compact priority/override badges only — Delay Blocked overlays are not rendered. */
 .ndi-timing-badge.is-priority-badge {
-  border-color: rgba(214, 166, 42, 0.85);
+  border-color: rgba(192, 151, 64, 0.85);
 }
 
 .ndi-timing-badge.is-waiting-badge {
-  border-color: rgba(185, 179, 189, 0.55);
-  color: #d4cfd8;
+  border-color: rgba(204, 188, 164, 0.55);
+  color: #e0d6c7;
 }
 
 .ndi-timing-badge.is-override-badge {
-  border-color: rgba(52, 200, 193, 0.75);
+  border-color: rgba(211, 179, 105, 0.75);
 }
 
 .ndi-portrait.is-priority {
-  outline: 2px solid rgba(214, 166, 42, 0.95);
-  box-shadow: 0 0 0 1px rgba(214, 166, 42, 0.35);
+  outline: 2px solid rgba(192, 151, 64, 0.95);
+  box-shadow: 0 0 0 1px rgba(192, 151, 64, 0.35);
 }
 
 .ndi-portrait.is-waiting-priority {
@@ -1160,7 +1168,7 @@ button.ndi-countdown-pill {
 }
 
 .ndi-portrait.is-timing-override {
-  outline: 1px dashed rgba(52, 200, 193, 0.85);
+  outline: 1px dashed rgba(211, 179, 105, 0.85);
 }
 
 .ndi-timing-menu {
@@ -1174,14 +1182,14 @@ button.ndi-countdown-pill {
   font-size: 0.62rem;
   padding: 2px 5px;
   border-radius: 4px;
-  border: 1px solid rgba(52, 200, 193, 0.45);
-  background: rgba(20, 18, 24, 0.9);
-  color: #d9f7f5;
+  border: 1px solid rgba(211, 179, 105, 0.45);
+  background: rgba(25, 22, 17, 0.9);
+  color: #f5eddb;
   cursor: pointer;
 }
 
 .ndi-timing-btn:hover {
-  border-color: rgba(214, 166, 42, 0.7);
+  border-color: rgba(192, 151, 64, 0.7);
   color: #fff;
 }
 
@@ -1198,13 +1206,13 @@ button.ndi-countdown-pill {
   display: inline-block;
   margin-left: 4px;
   padding: 1px 4px;
-  border: 1px solid rgba(214, 166, 42, 0.55);
+  border: 1px solid rgba(192, 151, 64, 0.55);
   border-radius: 3px;
   font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #f0e6c8;
-  background: rgba(20, 16, 22, 0.85);
+  color: #eee2cb;
+  background: rgba(22, 20, 16, 0.85);
   vertical-align: middle;
 }
 
@@ -1257,7 +1265,7 @@ button.ndi-countdown-pill {
 .ndi-combatant-controls section,
 .ndi-inspector-section {
   padding-top: 0.45rem;
-  border-top: 1px solid rgba(127, 116, 135, 0.35);
+  border-top: 1px solid rgba(142, 129, 109, 0.35);
 }
 
 .ndi-combatant-controls h3,
@@ -1313,9 +1321,10 @@ button.ndi-countdown-pill {
 }
 
 #ndi-sidebar {
-  --ndi-gold: #d6a62a;
-  --ndi-teal: #34c8c1;
-  --ndi-red: #ba3b42;
+  /* NelQuest palette (shared by NelQuest, NelChat, NelTime, NelAction). "Teal" is now the bright-gold highlight. */
+  --ndi-gold: #c9a962;
+  --ndi-teal: #e0c98a;
+  --ndi-red: #a8544a;
   --ndi-interface-z: var(--z-index-app, 30);
   --ndi-side-h: calc(var(--ndi-portrait-size, 72px) * 0.8 * var(--ndi-portrait-scale, 1) * var(--ndi-side-density, 1));
   --ndi-side-w: calc(var(--ndi-side-h) * 2.45);
@@ -1331,7 +1340,7 @@ button.ndi-countdown-pill {
   align-items: flex-start;
   gap: 4px;
   width: calc(var(--ndi-side-w) * 1.5 + 150px);
-  color: #f4f0f4;
+  color: #f6f3ee;
   font-family: var(--font-primary, "Signika", sans-serif);
   pointer-events: none;
 }
@@ -1345,7 +1354,7 @@ button.ndi-countdown-pill {
   margin-left: 4px;
   border-radius: 7px;
   color: rgba(255, 255, 255, 0.55);
-  background: rgba(12, 10, 14, 0.55);
+  background: rgba(14, 12, 10, 0.55);
   font-size: 0.7rem;
   cursor: grab;
   user-select: none;
@@ -1360,7 +1369,8 @@ button.ndi-countdown-pill {
   flex-direction: column;
   gap: calc(8px * var(--ndi-side-density, 1));
   width: 100%;
-  max-height: calc(100vh - 150px);
+  /* The limit is set by settleSidebar in JS when NelChat's panel leaves less room. */
+  max-height: min(calc(100vh - 150px), var(--ndi-side-limit, 100vh));
   padding: 2px 4px;
   overflow-x: hidden;
   overflow-y: auto;
@@ -1373,31 +1383,31 @@ button.ndi-countdown-pill {
 }
 
 .ndi-side-section {
-  --lane: #d8d4dc;
-  --lane-soft: rgba(216, 212, 220, 0.35);
+  --lane: #e3dacd;
+  --lane-soft: rgba(227, 218, 205, 0.35);
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
 .ndi-side-section.is-vanguard-section {
-  --lane: #42b96b;
-  --lane-soft: rgba(66, 185, 107, 0.5);
+  --lane: #8fa878;
+  --lane-soft: rgba(143, 168, 120, 0.5);
 }
 
 .ndi-side-section.is-enemy-section {
-  --lane: #d2555f;
-  --lane-soft: rgba(210, 85, 95, 0.5);
+  --lane: #c9786a;
+  --lane-soft: rgba(201, 120, 106, 0.5);
 }
 
 .ndi-side-section.is-rearguard-section {
-  --lane: #a066e8;
-  --lane-soft: rgba(160, 102, 232, 0.5);
+  --lane: #a08dc1;
+  --lane-soft: rgba(160, 141, 193, 0.5);
 }
 
 .ndi-side-section.is-hazard-section {
-  --lane: #e39a2d;
-  --lane-soft: rgba(227, 154, 45, 0.5);
+  --lane: #c39e4d;
+  --lane-soft: rgba(195, 158, 77, 0.5);
 }
 
 .ndi-side-header {
@@ -1409,7 +1419,7 @@ button.ndi-countdown-pill {
   padding: 1px 12px 1px 6px;
   border-left: 3px solid var(--lane);
   color: var(--lane);
-  background: linear-gradient(90deg, rgba(8, 6, 10, 0.82), rgba(8, 6, 10, 0));
+  background: linear-gradient(90deg, rgba(9, 8, 7, 0.82), rgba(9, 8, 7, 0));
   font-size: 0.66rem;
   font-weight: 900;
   letter-spacing: 0.09em;
@@ -1420,7 +1430,7 @@ button.ndi-countdown-pill {
 
 .ndi-side-section.is-acting .ndi-side-header {
   color: #fff;
-  background: linear-gradient(90deg, var(--lane-soft), rgba(8, 6, 10, 0));
+  background: linear-gradient(90deg, var(--lane-soft), rgba(9, 8, 7, 0));
 }
 
 .ndi-side-progress {
@@ -1505,7 +1515,7 @@ button.ndi-countdown-pill {
 
 .ndi-side-card-main:focus-visible {
   outline: none;
-  filter: drop-shadow(0 0 4px rgba(214, 166, 42, 0.95));
+  filter: drop-shadow(0 0 4px rgba(192, 151, 64, 0.95));
 }
 
 .ndi-side-frame {
@@ -1513,7 +1523,7 @@ button.ndi-countdown-pill {
   inset: 0;
   display: block;
   padding: 2px 2px 2px 5px;
-  background: rgba(222, 218, 228, 0.72);
+  background: rgba(232, 225, 214, 0.72);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--ndi-side-slant)) 100%, 0 100%);
   transition: background 220ms ease;
 }
@@ -1539,7 +1549,7 @@ button.ndi-countdown-pill {
   z-index: 1;
 }
 
-.ndi-side-frame img {
+.ndi-side-frame > img {
   display: block;
   width: 100%;
   height: 100%;
@@ -1599,7 +1609,7 @@ button.ndi-countdown-pill {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: #0c0a0e;
+  color: #0e0c0a;
   background: var(--ndi-teal);
   font-size: 0.55rem;
 }
@@ -1618,16 +1628,16 @@ button.ndi-countdown-pill {
   height: 16px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(214, 166, 42, 0.85);
+  border: 1px solid rgba(192, 151, 64, 0.85);
   border-radius: 50%;
-  color: #f0d48a;
-  background: rgba(20, 14, 6, 0.9);
+  color: #dec99c;
+  background: rgba(15, 13, 11, 0.9);
   font-size: 0.5rem;
 }
 
 .ndi-side-flag.is-override-badge {
   border-color: var(--ndi-teal);
-  color: #bff5f2;
+  color: #eee2c6;
 }
 
 .ndi-side-token {
@@ -1639,20 +1649,20 @@ button.ndi-countdown-pill {
   height: 16px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(92, 180, 255, 0.95);
+  border: 1px solid rgba(143, 171, 204, 0.95);
   border-radius: 50%;
-  color: #b8e0ff;
-  background: rgba(12, 24, 40, 0.9);
+  color: #cedbe9;
+  background: rgba(16, 25, 36, 0.9);
   font-size: 0.5rem;
 }
 
 /* Slide states */
 .ndi-side-card[data-slide="out"] .ndi-side-frame {
-  background: rgba(250, 248, 252, 0.95);
+  background: rgba(251, 250, 249, 0.95);
 }
 
-.ndi-side-card[data-slide="out"] .ndi-side-frame img,
-.ndi-side-card:hover .ndi-side-frame img {
+.ndi-side-card[data-slide="out"] .ndi-side-frame > img,
+.ndi-side-card:hover .ndi-side-frame > img {
   filter: none;
 }
 
@@ -1660,34 +1670,34 @@ button.ndi-countdown-pill {
   background: var(--ndi-gold);
 }
 
-.ndi-side-card[data-slide="active"] .ndi-side-frame img {
+.ndi-side-card[data-slide="active"] .ndi-side-frame > img {
   filter: brightness(1.06) saturate(1.08);
 }
 
 .ndi-side-card[data-slide="active"] .ndi-side-card-main {
-  filter: drop-shadow(0 0 7px rgba(214, 166, 42, 0.85)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
+  filter: drop-shadow(0 0 7px rgba(192, 151, 64, 0.85)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
 }
 
-.ndi-side-card.is-ended .ndi-side-frame img,
-.ndi-side-card[data-slide="done"] .ndi-side-frame img {
+.ndi-side-card.is-ended .ndi-side-frame > img,
+.ndi-side-card[data-slide="done"] .ndi-side-frame > img {
   filter: grayscale(0.85) brightness(0.55);
 }
 
 .ndi-side-card.is-ended .ndi-side-frame,
 .ndi-side-card[data-slide="done"] .ndi-side-frame {
-  background: rgba(120, 116, 124, 0.7);
+  background: rgba(136, 123, 104, 0.7);
 }
 
 .ndi-side-card.is-unconscious .ndi-side-frame {
   background: var(--ndi-red);
 }
 
-.ndi-side-card.is-unconscious .ndi-side-frame img {
+.ndi-side-card.is-unconscious .ndi-side-frame > img {
   filter: grayscale(0.6) sepia(0.4) hue-rotate(-30deg) brightness(0.7);
 }
 
 .ndi-side-card.is-priority .ndi-side-frame {
-  background: #ffb347;
+  background: #d1b475;
 }
 
 .ndi-side-card.is-waiting-priority {
@@ -1695,7 +1705,7 @@ button.ndi-countdown-pill {
 }
 
 .ndi-side-card.is-token-controlled .ndi-side-card-main {
-  filter: drop-shadow(0 0 3px rgba(92, 180, 255, 0.95)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
+  filter: drop-shadow(0 0 3px rgba(143, 171, 204, 0.95)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
 }
 
 .ndi-side-timer {
@@ -1741,7 +1751,7 @@ button.ndi-countdown-pill {
   border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 6px;
   color: #fff;
-  background: rgba(12, 10, 14, 0.88);
+  background: rgba(14, 12, 10, 0.88);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
   font-size: 0.85rem;
   line-height: 1;
@@ -1751,18 +1761,18 @@ button.ndi-countdown-pill {
 .ndi-side-icon:hover:not(:disabled),
 .ndi-side-icon:focus-visible {
   border-color: var(--ndi-gold);
-  box-shadow: 0 0 8px rgba(214, 166, 42, 0.45);
+  box-shadow: 0 0 8px rgba(192, 151, 64, 0.45);
   outline: none;
 }
 
 .ndi-side-icon.is-primary {
   border-color: var(--ndi-teal);
-  background: rgba(22, 92, 89, 0.95);
+  background: rgba(88, 70, 26, 0.95);
 }
 
 .ndi-side-icon.is-primary:hover:not(:disabled) {
-  border-color: #7ff0ea;
-  box-shadow: 0 0 10px rgba(52, 200, 193, 0.6);
+  border-color: #dfc790;
+  box-shadow: 0 0 10px rgba(211, 179, 105, 0.6);
 }
 
 .ndi-side-icon.is-subtle {
@@ -1781,8 +1791,8 @@ button.ndi-countdown-pill {
 }
 
 .ndi-side-icon.is-status.is-error {
-  color: #f0a0a4;
-  border-color: rgba(240, 160, 164, 0.7);
+  color: #e1b6af;
+  border-color: rgba(225, 182, 175, 0.7);
 }
 
 .ndi-side-footer {
@@ -1803,8 +1813,8 @@ button.ndi-countdown-pill {
   border: 2px solid var(--ndi-gold);
   border-radius: 50%;
   color: #fff;
-  background: radial-gradient(circle, rgba(40, 30, 10, 0.95), rgba(8, 6, 10, 0.95));
-  box-shadow: 0 0 8px rgba(214, 166, 42, 0.35), 0 2px 6px rgba(0, 0, 0, 0.6);
+  background: radial-gradient(circle, rgba(38, 30, 12, 0.95), rgba(9, 8, 7, 0.95));
+  box-shadow: 0 0 8px rgba(192, 151, 64, 0.35), 0 2px 6px rgba(0, 0, 0, 0.6);
   font-size: 0.9rem;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -1816,16 +1826,16 @@ button.ndi-countdown-pill {
   gap: 3px;
   padding: 0 7px;
   display: inline-flex;
-  border-color: rgba(214, 166, 42, 0.75);
-  color: #ffe7a8;
-  background: rgba(72, 48, 12, 0.9);
+  border-color: rgba(192, 151, 64, 0.75);
+  color: #e9dbbe;
+  background: rgba(63, 50, 21, 0.9);
   font-weight: 800;
 }
 
 .ndi-side-countdown.is-now {
-  border-color: rgba(255, 120, 72, 0.95);
-  color: #ffd7c4;
-  background: rgba(92, 28, 18, 0.92);
+  border-color: rgba(214, 150, 113, 0.95);
+  color: #f2ddd1;
+  background: rgba(80, 37, 30, 0.92);
 }
 
 #ndi-sidebar .ndi-overflow {
@@ -1846,10 +1856,10 @@ button.ndi-countdown-pill {
   margin: 0;
   padding: 4px 8px;
   justify-content: flex-start;
-  border: 1px solid rgba(214, 166, 42, 0.55);
+  border: 1px solid rgba(192, 151, 64, 0.55);
   border-radius: 5px;
   color: #fff;
-  background: rgba(38, 31, 40, 0.96);
+  background: rgba(42, 37, 29, 0.96);
   box-shadow: none;
   font-weight: 700;
   text-align: left;
@@ -1858,7 +1868,7 @@ button.ndi-countdown-pill {
 
 #ndi-sidebar .ndi-overflow-menu button:hover:not(:disabled) {
   border-color: var(--ndi-gold);
-  box-shadow: 0 0 8px rgba(214, 166, 42, 0.33);
+  box-shadow: 0 0 8px rgba(192, 151, 64, 0.33);
 }
 
 #ndi-sidebar .ndi-overflow-menu button:disabled {
@@ -1880,18 +1890,18 @@ button.ndi-countdown-pill {
   align-items: flex-start;
   gap: 6px;
   padding: 6px 10px 8px 8px;
-  border-left: 3px solid #e7c774;
+  border-left: 3px solid #d6bc85;
   border-radius: 0 8px 8px 0;
-  background: linear-gradient(90deg, rgba(8, 6, 10, 0.86), rgba(8, 6, 10, 0.6));
+  background: linear-gradient(90deg, rgba(9, 8, 7, 0.86), rgba(9, 8, 7, 0.6));
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(4px);
 }
 
 .ndi-stage-header {
-  --lane: #e7c774;
-  --lane-soft: rgba(231, 199, 116, 0.42);
+  --lane: #d6bc85;
+  --lane-soft: rgba(214, 188, 133, 0.42);
   color: #fff;
-  background: linear-gradient(90deg, var(--lane-soft), rgba(8, 6, 10, 0));
+  background: linear-gradient(90deg, var(--lane-soft), rgba(9, 8, 7, 0));
   cursor: grab;
   user-select: none;
 }
@@ -1901,7 +1911,7 @@ button.ndi-countdown-pill {
 }
 
 .ndi-stage-cards {
-  --lane: #e7c774;
+  --lane: #d6bc85;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1921,10 +1931,10 @@ button.ndi-countdown-pill {
 }
 
 .ndi-stage-card .ndi-side-frame {
-  background: rgba(250, 248, 252, 0.92);
+  background: rgba(251, 250, 249, 0.92);
 }
 
-.ndi-stage-card .ndi-side-frame img {
+.ndi-stage-card .ndi-side-frame > img {
   filter: none;
 }
 
@@ -1979,8 +1989,8 @@ button.ndi-countdown-pill {
 }
 
 .ndi-side-icon.is-danger {
-  border-color: var(--ndi-red, #ba3b42);
-  background: rgba(94, 24, 30, 0.92);
+  border-color: var(--ndi-red, #b25243);
+  background: rgba(86, 40, 32, 0.92);
 }
 
 /* Phase timing mode stopwatch */
@@ -2007,7 +2017,7 @@ button.ndi-countdown-pill {
    Phase banners
    ------------------------------------------------------------------------ */
 #ndi-phase-banner {
-  --lane: #d6a62a;
+  --lane: #c09740;
   position: fixed;
   left: 0;
   right: 0;
@@ -2017,10 +2027,10 @@ button.ndi-countdown-pill {
   pointer-events: none;
 }
 
-#ndi-phase-banner .is-vanguard { --lane: #42b96b; }
-#ndi-phase-banner .is-enemy { --lane: #d2555f; }
-#ndi-phase-banner .is-rearguard { --lane: #a066e8; }
-#ndi-phase-banner .is-hazard { --lane: #e39a2d; }
+#ndi-phase-banner .is-vanguard { --lane: #78a358; }
+#ndi-phase-banner .is-enemy { --lane: #c47063; }
+#ndi-phase-banner .is-rearguard { --lane: #a08dc1; }
+#ndi-phase-banner .is-hazard { --lane: #c39e4d; }
 
 .ndi-banner-band {
   display: flex;
@@ -2028,7 +2038,7 @@ button.ndi-countdown-pill {
   align-items: center;
   gap: 2px;
   padding: 12px 0 14px;
-  background: linear-gradient(90deg, transparent 0%, rgba(8, 6, 10, 0.9) 22%, rgba(8, 6, 10, 0.9) 78%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(9, 8, 7, 0.9) 22%, rgba(9, 8, 7, 0.9) 78%, transparent 100%);
   border-block: 2px solid var(--lane);
   border-image: linear-gradient(90deg, transparent, var(--lane) 25%, var(--lane) 75%, transparent) 1;
   animation: ndi-banner-sweep 1900ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
@@ -2101,14 +2111,14 @@ button.ndi-countdown-pill {
 .ndi-health-fill {
   display: block;
   height: 100%;
-  background: #4fcf6f;
+  background: #8bb16d;
   transition: width 320ms ease, background 320ms ease;
 }
 
-.ndi-health.is-hurt .ndi-health-fill { background: #b9d34a; }
-.ndi-health.is-bloodied .ndi-health-fill { background: #e3a63a; }
+.ndi-health.is-hurt .ndi-health-fill { background: #8ab06d; }
+.ndi-health.is-bloodied .ndi-health-fill { background: #c7a356; }
 .ndi-health.is-critical .ndi-health-fill,
-.ndi-health.is-down .ndi-health-fill { background: #e0484f; }
+.ndi-health.is-down .ndi-health-fill { background: #c47164; }
 .ndi-health.is-vague .ndi-health-fill { opacity: 0.85; }
 
 .ndi-health-temp {
@@ -2116,7 +2126,7 @@ button.ndi-countdown-pill {
   inset: 0 0 auto auto;
   width: 100%;
   height: 1px;
-  background: #6fb7ff;
+  background: #9cb5d2;
 }
 
 .ndi-conditions {
@@ -2135,7 +2145,7 @@ button.ndi-countdown-pill {
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 3px;
   /* Light tile: PF2e condition art is often dark and vanished on black. */
-  background: rgba(236, 232, 240, 0.92);
+  background: rgba(241, 237, 231, 0.92);
   color: #fff;
   font-size: 0.5rem;
   font-weight: 800;
@@ -2156,14 +2166,14 @@ button.ndi-countdown-pill {
   padding: 0 1px;
   border-radius: 3px;
   color: #fff;
-  background: #7a1f26;
+  background: #6f332a;
   font-size: 0.48rem;
   line-height: 9px;
   text-align: center;
 }
 
 .ndi-condition.is-more {
-  color: #1a1420;
+  color: #1e1b16;
 }
 
 .ndi-reaction-pip {
@@ -2176,10 +2186,10 @@ button.ndi-countdown-pill {
   padding: 0;
   display: grid;
   place-items: center;
-  border: 1px solid #34c8c1;
+  border: 1px solid #d3b369;
   border-radius: 50%;
-  color: #bff5f2;
-  background: rgba(6, 22, 22, 0.92);
+  color: #eee2c6;
+  background: rgba(16, 14, 12, 0.92);
   font-size: 0.5rem;
   line-height: 1;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
@@ -2191,7 +2201,7 @@ button.ndi-reaction-pip:hover { filter: brightness(1.3); }
 .ndi-reaction-pip.is-used {
   border-color: rgba(255, 255, 255, 0.25);
   color: rgba(255, 255, 255, 0.35);
-  background: rgba(10, 10, 12, 0.85);
+  background: rgba(13, 11, 9, 0.85);
 }
 
 /* Side bar placement: bar along the bottom edge, conditions above the name on the right. */
@@ -2236,23 +2246,23 @@ button.ndi-reaction-pip:hover { filter: brightness(1.3); }
 }
 
 @keyframes ndi-your-turn-side {
-  0%, 100% { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 2px rgba(255, 214, 102, 0.55)); }
-  50% { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 9px rgba(255, 214, 102, 0.95)); }
+  0%, 100% { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 2px rgba(217, 193, 140, 0.55)); }
+  50% { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 9px rgba(217, 193, 140, 0.95)); }
 }
 
 @keyframes ndi-your-turn {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 214, 102, 0.55), 0 0 4px rgba(255, 214, 102, 0.4); }
-  50% { box-shadow: 0 0 0 2px rgba(255, 214, 102, 1), 0 0 14px rgba(255, 214, 102, 0.9); }
+  0%, 100% { box-shadow: 0 0 0 2px rgba(217, 193, 140, 0.55), 0 0 4px rgba(217, 193, 140, 0.4); }
+  50% { box-shadow: 0 0 0 2px rgba(217, 193, 140, 1), 0 0 14px rgba(217, 193, 140, 0.9); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ndi-side-card.is-your-turn .ndi-side-card-main {
     animation: none;
-    filter: drop-shadow(0 0 7px rgba(255, 214, 102, 0.95));
+    filter: drop-shadow(0 0 7px rgba(217, 193, 140, 0.95));
   }
   .ndi-portrait.is-your-turn .ndi-image-wrap {
     animation: none;
-    box-shadow: 0 0 0 2px rgba(255, 214, 102, 1), 0 0 10px rgba(255, 214, 102, 0.8);
+    box-shadow: 0 0 0 2px rgba(217, 193, 140, 1), 0 0 10px rgba(217, 193, 140, 0.8);
   }
 }
 
@@ -2305,7 +2315,7 @@ button.ndi-reaction-pip:hover { filter: brightness(1.3); }
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgba(222, 218, 228, 0.35);
+  background: rgba(232, 225, 214, 0.35);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--ndi-side-slant)) 100%, 0 100%);
   pointer-events: none;
 }
@@ -2340,13 +2350,13 @@ button.ndi-reaction-pip:hover { filter: brightness(1.3); }
 .ndi-squad-hp > span {
   display: block;
   height: 100%;
-  background: #4fcf6f;
+  background: #8bb16d;
 }
 
-.ndi-squad-hp.is-hurt > span { background: #b9d34a; }
-.ndi-squad-hp.is-bloodied > span { background: #e3a63a; }
+.ndi-squad-hp.is-hurt > span { background: #8ab06d; }
+.ndi-squad-hp.is-bloodied > span { background: #c7a356; }
 .ndi-squad-hp.is-critical > span,
-.ndi-squad-hp.is-down > span { background: #e0484f; }
+.ndi-squad-hp.is-down > span { background: #c47164; }
 
 .ndi-side-card.is-squad .ndi-side-name {
   bottom: 5px;
@@ -2356,3 +2366,12 @@ button.ndi-reaction-pip:hover { filter: brightness(1.3); }
 .ndi-modal-hint {
   text-align: left;
 }
+
+/* Compact (NelSuite, small screens): lower cards that keep their width, so names still fit. */
+.nelsuite-compact #ndi-sidebar {
+  --ndi-side-h: max(26px, calc(var(--ndi-portrait-size, 72px) * 0.56 * var(--ndi-portrait-scale, 1) * var(--ndi-side-density, 1)));
+  --ndi-side-w: calc(var(--ndi-side-h) * 3);
+  gap: 2px;
+}
+.nelsuite-compact .ndi-side-sections { gap: 4px; }
+.nelsuite-compact .ndi-side-section, .nelsuite-compact .ndi-side-cards { gap: 2px; }

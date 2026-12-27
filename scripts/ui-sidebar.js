@@ -15,11 +15,13 @@ import { PLACEMENTS } from "./placement-editor.js";
 import { LINK_KINDS, followersOf, isFollower, linkFor } from "./groups.js";
 import { portraitSrc } from "./dom-patch.js";
 import {
-  PHASES,
   combatantPhase,
+  hasRolled,
+  PHASES,
   resultForCurrentRound,
 } from "./state.js";
 import { activationDurationMs, formatActivationDuration, formatActivationDurationAria } from "./activation-timing.js";
+import { columnBlock, sidebarLimit, sidebarMiddle } from "./presentation.js";
 import { isTimingEnforced } from "./timing-service.js";
 import { evaluateReopenEligibility, timingBadgeFor } from "./timing.js";
 import {
@@ -115,10 +117,10 @@ function sidebarSlideFor(combatant, lane, state) {
   return "out";
 }
 
-function sidebarIconButton({ action, icon, label, combatantId = null, classes = "", disabled = false }) {
+function sidebarIconButton({ action, icon, label, combatantId = null, classes = "", disabled = false, text = "" }) {
   const idAttr = combatantId ? ` data-combatant-id="${escapeHTML(combatantId)}"` : "";
   const disabledAttr = disabled ? ' disabled aria-disabled="true"' : "";
-  return `<button type="button" class="ndi-side-icon ${classes}" data-action="${action}"${idAttr} title="${escapeHTML(label)}" aria-label="${escapeHTML(label)}"${disabledAttr}>
+  return `<button type="button" class="ndi-side-icon ${classes}" data-action="${action}"${idAttr}${text ? ` data-label="${escapeHTML(text)}"` : ""} title="${escapeHTML(label)}" aria-label="${escapeHTML(label)}"${disabledAttr}>
     <i class="fa-solid ${icon}" aria-hidden="true"></i>
   </button>`;
 }
@@ -255,7 +257,7 @@ function sidebarCardHTML(combatant, lane, state, previousSlides, combat = null) 
   const status = statusFor(combatant, state);
   const tip = `${name} · ${status}\n${game.user.isGM ? t("NDI.Portrait.ActivateAndEditTip") : t("NDI.Portrait.ActivateToken")}`;
 
-  const resultBadge = result && Number.isFinite(Number(result.total))
+  const resultBadge = hasRolled(result)
     ? `<span class="ndi-side-result">${result.total}</span>`
     : "";
   const endedBadge = life?.turnComplete || life?.turnSkipped
@@ -376,7 +378,7 @@ function sidebarCountdownHTML(state) {
 }
 
 function sidebarFooterHTML(combat, state) {
-  const round = `<span class="ndi-side-round" title="${escapeHTML(`${t("NDI.Sidebar.Round", { round: state.round })} · ${phaseLabel(state.phase)}`)}">${state.round}</span>`;
+  const round = `<span class="ndi-side-round" data-label="${escapeHTML(t("NDI.Sidebar.Round", { round: state.round }))}" title="${escapeHTML(`${t("NDI.Sidebar.Round", { round: state.round })} · ${phaseLabel(state.phase)}`)}">${state.round}</span>`;
   const countdown = sidebarCountdownHTML(state);
   // During Initiative the staging panel's bar owns the controls.
   if (state.phase === PHASES.INITIATIVE) {
@@ -403,7 +405,7 @@ function sidebarFooterHTML(combat, state) {
   }
   if (actor && !isTurnFinished(state, actor.id)) {
     if (canUserEndTurn(actor, state)) {
-      buttons.push(sidebarIconButton({ action: "end-turn", icon: "fa-check", label: `${t("NDI.Control.EndTurn")}: ${combatantName(actor)}`, combatantId: actor.id, classes: "is-primary" }));
+      buttons.push(sidebarIconButton({ action: "end-turn", icon: "fa-check", label: `${t("NDI.Control.EndTurn")}: ${combatantName(actor)}`, text: t("NDI.Control.EndTurn"), combatantId: actor.id, classes: "is-primary" }));
     }
     if (state.phase === PHASES.VANGUARD && lifecycleIsOpen(state)) {
       const delayOk = delayEligibilityFor(actor, state).allowed;
@@ -498,6 +500,52 @@ export function captureSidebarSnapshot() {
   return { slides, scrollTop: root.querySelector(".ndi-side-sections")?.scrollTop ?? 0 };
 }
 
+/** The player list on screen. Its parts are wider than the element that holds them. */
+function playerList() {
+  const rects = [...document.querySelectorAll("#players, #players > *")].map((el) => el.getBoundingClientRect()).filter((rect) => rect.width && rect.height);
+  if (!rects.length) return undefined;
+  const [left, top] = ["left", "top"].map((side) => Math.min(...rects.map((rect) => rect[side])));
+  const [right, bottom] = ["right", "bottom"].map((side) => Math.max(...rects.map((rect) => rect[side])));
+  return { left, top, right, bottom, width: right - left };
+}
+
+/**
+ * Move a side bar the user has not dragged clear of NelChat's panel, or back to the middle. A list
+ * too long for the space beside the panel gets shorter and scrolls.
+ */
+export function settleSidebar(root = document.getElementById(SIDEBAR_ID)) {
+  if (!root) return;
+  if (root.style.transform === "none" || root.matches('[data-nelsuite-placed~="neltempo.sidebar"] *')) {
+    root.style.removeProperty("--ndi-side-limit");
+    return;
+  }
+  const list = root.querySelector(".ndi-side-sections");
+  const { left, right, height } = root.getBoundingClientRect();
+  const panel = document.getElementById("nelchat-panel")?.getBoundingClientRect();
+  // A compact layout has no room to spare for a list that lies over the player list.
+  const chat = document.body.classList.contains("nelsuite-compact")
+    ? columnBlock({ left, right }, panel, playerList())
+    : panel;
+  // Its height without a limit, worked out from the content so the list keeps its scroll position.
+  const rest = height - (list?.offsetHeight ?? 0);
+  const full = rest + Math.min(list?.scrollHeight ?? 0, window.innerHeight - 150);
+  const limit = list ? sidebarLimit({ left, right, height: full }, chat, window.innerHeight) : null;
+  if (limit === null) root.style.removeProperty("--ndi-side-limit");
+  else root.style.setProperty("--ndi-side-limit", `${Math.floor(limit - rest)}px`);
+  const middle = sidebarMiddle({ left, right, height: limit ?? full }, chat, window.innerHeight);
+  root.style.top = middle === null ? "" : `${Math.round(middle)}px`;
+}
+
+/** Scroll a list too long for its space to the section that is up now, unless it is all in view. */
+export function showActingSection(root) {
+  const list = root.querySelector(".ndi-side-sections");
+  const section = list?.querySelector(".ndi-side-section.is-acting");
+  if (!section || list.scrollHeight <= list.clientHeight) return;
+  const seen = list.getBoundingClientRect();
+  const box = section.getBoundingClientRect();
+  if (box.top < seen.top || box.bottom > seen.bottom) list.scrollTop += box.top - seen.top;
+}
+
 export function resetSidebarPosition(root) {
   root.style.top = "";
   root.style.transform = "";
@@ -506,6 +554,7 @@ export function resetSidebarPosition(root) {
   root.style.left = controls && controls.right > 0 && controls.right < window.innerWidth / 3
     ? `${Math.round(controls.right + 10)}px`
     : "";
+  settleSidebar(root);
 }
 
 export function sidebarDensity(groups) {

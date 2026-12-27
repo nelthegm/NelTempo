@@ -393,11 +393,16 @@ export function resultForCurrentRound(state, combatantId) {
   return resultRound === Number(state.round ?? 1) ? result : null;
 }
 
+/** False for someone placed without a roll. Their total is null, which counts as 0 when turned into a number. */
+export function hasRolled(result) {
+  return result?.total != null && Number.isFinite(Number(result.total));
+}
+
 export function reclassifyResults(state) {
   const next = cloneState(state);
   for (const [combatantId, result] of Object.entries(next.results ?? {})) {
     if (!resultForCurrentRound(next, combatantId)) continue;
-    if (Number.isFinite(Number(result.total))) result.phase = phaseForResult(result.total, next.enemyDC);
+    if (hasRolled(result)) result.phase = phaseForResult(result.total, next.enemyDC);
   }
   return next;
 }

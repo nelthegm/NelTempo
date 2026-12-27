@@ -15,8 +15,9 @@ import { PLACEMENTS, placementForCurrentRound, queuedCorrectionFor } from "./pla
 import { portraitSrc } from "./dom-patch.js";
 import { currentPhaseBarScalePercent, resolvedPhaseBarLayoutNow } from "./presentation.js";
 import {
-  PHASES,
   combatantPhase,
+  hasRolled,
+  PHASES,
   resultForCurrentRound,
 } from "./state.js";
 import { activationDurationMs, formatActivationDuration, formatActivationDurationAria } from "./activation-timing.js";
@@ -112,7 +113,8 @@ function portraitHTML(combatant, state) {
     placementHint = `<span class="ndi-placement-hint" title="${escapeHTML(t("NDI.Placement.NextRoundHint", { phase: placementPhaseLabel(queue.targetPhase) }))}">${escapeHTML(t("NDI.Placement.NextRoundShort", { phase: placementPhaseLabel(queue.targetPhase) }))}</span>`;
   } else if (placement?.method) {
     placementHint = `<span class="ndi-placement-hint" title="${escapeHTML(t("NDI.Placement.GmCorrected"))}">${escapeHTML(t("NDI.Placement.GmCorrectedShort"))}</span>`;
-  }  const resultBadge = result && Number.isFinite(Number(result.total))
+  }
+  const resultBadge = hasRolled(result)
     ? `<span class="ndi-result-badge">${result.total}</span>`
     : "";
   const endedBadge = showEndedBadge

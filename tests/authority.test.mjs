@@ -7,12 +7,13 @@ import {
   dispatchGMRequestForTests,
   isGmEntryRequest,
   requestAction,
+  socketHandler,
 } from "../scripts/controller.js";
 import { SOCKET_ENVELOPE_KEYS, socketPayload } from "../scripts/utils.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const moduleJson = JSON.parse(readFileSync(join(root, "module.json"), "utf8"));
-assert.equal(moduleJson.version, "0.7.0");
+assert.equal(moduleJson.version, "0.7.4");
 assert.equal(moduleJson.id, "nel-dynamic-initiative");
 assert.equal(moduleJson.title, "NelTempo");
 assert.equal(
@@ -278,5 +279,32 @@ assert.match(controllerSrc, /export async function handleGMRequest[\s\S]*if \(!i
 assert.match(mainSrc, /SETTINGS\.PORTRAIT_SCALE/);
 assert.match(mainSrc, /SETTINGS\.PHASE_BAR_SCALE/);
 assert.match(mainSrc, /scope:\s*"client"/);
+
+// Both the dock and the End Turn shortcut pass this gate before the GM request.
+resetCounters();
+game.user = players.player1;
+combat.combatants = new Map([["c1", { id: "c1" }]]);
+game.nelaction = { beforeEndTurn: async (current, group) => {
+  assert.equal(current, combat);
+  assert.deepEqual(group, [combat.combatants.get("c1")]);
+  return false;
+} };
+assert.equal((await requestAction(REQUESTS.END_TURN, { combatantId: "c1" })).reason, "return-to-turn");
+assert.equal(socketEmitCount, 0);
+game.nelaction.beforeEndTurn = async () => true;
+await requestAction(REQUESTS.END_TURN, { combatantId: "c1" });
+assert.equal(socketEmitCount, 1);
+delete game.nelaction;
+
+// A refused click reaches the player who made it, and only when a GM says so.
+const heard = [];
+globalThis.ui = { ...(globalThis.ui ?? {}), notifications: { warn: (text) => heard.push(text) } };
+game.user = players.player1;
+game.users.get = (id) => players[id];
+socketHandler({ type: "request-refused", userId: "player1", message: "Too late." }, "gm1");
+assert.equal(heard.length, 1);
+socketHandler({ type: "request-refused", userId: "player1", message: "Fake." }, "inactive");
+socketHandler({ type: "request-refused", userId: "assistant", message: "Not mine." }, "gm1");
+assert.equal(heard.length, 1);
 
 console.log("authority.test.mjs: ok");

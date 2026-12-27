@@ -41,6 +41,17 @@ export function bindPortraitFallback(root) {
     },
     true,
   );
+  // Full figures are marked, so a style can move in on the face.
+  root.addEventListener(
+    "load",
+    (event) => {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      if (img.naturalHeight > img.naturalWidth * 1.3) img.dataset.shape = "tall";
+      else delete img.dataset.shape;
+    },
+    true,
+  );
 }
 
 function keyOf(node) {
@@ -59,6 +70,8 @@ function sameKind(a, b) {
 /** Attributes the live element owns (set by user interaction, not by markup). */
 function preservedAttribute(element, name) {
   // An open overflow menu stays open across a patch.
+  // Set once the portrait has loaded.
+  if (name === "data-shape") return true;
   if (name === "hidden" && element.classList.contains("ndi-overflow-menu")) return true;
   if (name === "aria-expanded" && element.classList.contains("ndi-overflow-toggle")) return true;
   return false;

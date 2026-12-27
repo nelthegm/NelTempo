@@ -295,7 +295,10 @@ export function endTurnDisabledReason(combatant, state) {
   return t("NDI.Lifecycle.CannotEndTurn");
 }
 
+/** The same rule the GM's side applies, so an enabled Delay button always does something. */
 export function delayEligibilityFor(combatant, state) {
+  const start = state.lifecycle?.turns?.[combatant.id]?.startStatus;
+  if (start && start !== "completed") return { allowed: false, reason: "not-started", blockReason: null, overrideType: null };
   return evaluateDelayEligibility(state.lifecycle, combatant.id, { enforce: isTimingEnforced() });
 }
 
@@ -344,6 +347,7 @@ export function portraitOverlayBadgeClass(key) {
 export function delayTooltip(combatant, state) {
   const eligibility = delayEligibilityFor(combatant, state);
   if (eligibility.allowed) return t("NDI.Control.Delay");
+  if (eligibility.reason === "not-started") return endTurnDisabledReason(combatant, state) ?? t("NDI.Error.DelayUnavailable");
   if (eligibility.blockReason === "confused") return t("NDI.Timing.CannotDelayConfused");
   if (eligibility.blockReason === "restrained") return t("NDI.Timing.CannotDelayRestrained");
   if (eligibility.blockReason === "grabbed") return t("NDI.Timing.CannotDelayGrabbed");
@@ -625,6 +629,8 @@ export function enableDrag(root, { storageKey = DRAG_KEY, reset = resetDockPosit
     root.style.left = `${rect.left}px`;
     root.style.top = `${rect.top}px`;
     root.style.transform = "none";
+    // From here on the user decides where it goes, so it no longer has to be shorter for NelChat's panel.
+    root.style.removeProperty("--ndi-side-limit");
     handle.setPointerCapture(event.pointerId);
   });
   handle.addEventListener("pointermove", (event) => {

@@ -33,10 +33,17 @@ import { isFollower } from "./groups.js";
 
 export const openPromptIds = new Set();
 
-function closePrompt(modal) {
+function showNextPrompt() {
+  if ([...document.querySelectorAll(`.${MODAL_CLASS}`)].some((modal) => modal.dataset.queued !== "true")) return;
+  const next = document.querySelector(`.${MODAL_CLASS}[data-queued="true"]`);
+  if (next) { next.dataset.queued = "false"; next.style.display = ""; }
+}
+
+function closePrompt(modal, showNext = true) {
   if (!modal) return;
   openPromptIds.delete(modal.dataset.promptKey);
   modal.remove();
+  if (showNext) showNextPrompt();
 }
 
 export async function openInitiativePrompt(combatantId, promptData = null) {
@@ -79,6 +86,10 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
   const modal = document.createElement("div");
   modal.className = `${MODAL_CLASS} ndi-modal-backdrop`;
   modal.dataset.promptKey = promptKey;
+  if (document.querySelector(`.${MODAL_CLASS}`)) {
+    modal.dataset.queued = "true";
+    modal.style.display = "none";
+  }
   modal.innerHTML = `<form class="ndi-modal-card">
       <header><i class="fa-solid fa-dice-d20"></i> ${escapeHTML(t("NDI.Prompt.Title"))}</header>
       <img src="${escapeHTML(portraitFor(combatant))}" alt="${escapeHTML(combatantName(combatant))}">
@@ -104,7 +115,7 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
     // The PF2e modifier dialog is a second application. Close our full-screen
     // backdrop before opening it so the native roll dialog is not trapped
     // behind the Dynamic Initiative prompt.
-    closePrompt(modal);
+    closePrompt(modal, false);
     try {
       const latestState = getState(combat);
       const rollDC = Number(
@@ -135,6 +146,8 @@ export async function openInitiativePrompt(combatantId, promptData = null) {
       console.error(`${MODULE_ID} | Initiative prompt failed`, error);
       ui.notifications.error(error.message ?? t("NDI.Prompt.RollFailed"));
       void openInitiativePrompt(combatantId, reopenData);
+    } finally {
+      showNextPrompt();
     }
   });
 }

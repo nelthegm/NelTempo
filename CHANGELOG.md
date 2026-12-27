@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.7.4
+
+- In NelSuite's compact layout the side bar's cards are lower and closer together, and the list ends
+  above the player list.
+
+## 0.7.3
+
+- Fixed: Delay did nothing on a turn nobody had claimed. It works like End Turn there, and whoever is
+  acting stays the active one.
+- When a request is refused, the player who made it is told why. Before, only the GM saw it.
+- Fixed: condition icons on the side bar's cards were cut into triangles.
+- Fixed: a side bar moved in NelSuite's Edit Mode came back lower after a reload.
+
+## 0.7.2
+
+- The combat list moves clear of NelChat's panel, until you drag the list somewhere yourself.
+  A list too long for the space beside the panel gets shorter and scrolls.
+- With a list that long, the side that is up scrolls into view when the phase changes.
+- Fixed: someone placed without a roll showed "null" as their result, in the side bar and the dock.
+- The GM's start button sits below NelTime's dial instead of behind it.
+- Less work on every token selection and actor change outside NelTempo combats.
+
+## 0.7.1
+
+- End Turn checks for outstanding sustained spells on the requesting client
+  before sending the normal GM request. This is optional when NelAction is absent.
+
 ## 0.7.0 (RC1)
 
 - **Hazard phase:** hazards and traps act in their own phase after Rearguard, with an amber side bar section, a "HAZARDS" banner and their own total in Whole Phase timing. Skipped entirely in combats without hazards.

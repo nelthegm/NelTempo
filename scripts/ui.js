@@ -66,6 +66,8 @@ import {
   captureSidebarSnapshot,
   playSidebarSlides,
   resetSidebarPosition,
+  settleSidebar,
+  showActingSection,
   sidebarDensity,
   sidebarInitiativeStageHTML,
   sidebarInnerHTML,
@@ -74,6 +76,7 @@ import {
 
 export { beginNelTempoWithOptionalCountdown } from "./ui-dialogs.js";
 export { openInitiativePrompt, handleInitiativePrompt } from "./ui-prompt.js";
+export { settleSidebar } from "./ui-sidebar.js";
 export { stopActivationTimerTicker, activationTimerTickerRunningForTests, resolveDockLayout, currentDockLayout } from "./ui-shared.js";
 
 let overflowMenuCloser = null;
@@ -441,6 +444,7 @@ function bindDockEvents(root, combat, state) {
 function mountSidebar(combat, state, snapshot, existing = null) {
   const groups = sidebarLaneGroups(combat, state);
   const root = existing ?? document.createElement("section");
+  const newPhase = existing ? existing.dataset.phase !== state.phase : !snapshot;
   syncRootAttributes(root, {
     id: SIDEBAR_ID,
     "aria-label": t("NDI.Sidebar.Label"),
@@ -458,9 +462,10 @@ function mountSidebar(combat, state, snapshot, existing = null) {
     resetSidebarPosition(root);
     restoreDockPosition(root, SIDEBAR_DRAG_KEY);
     enableDrag(root, { storageKey: SIDEBAR_DRAG_KEY, reset: resetSidebarPosition });
-    const list = root.querySelector(".ndi-side-sections");
-    if (list && snapshot?.scrollTop) list.scrollTop = snapshot.scrollTop;
   }
+  settleSidebar(root);
+  if (!existing && snapshot?.scrollTop) root.querySelector(".ndi-side-sections").scrollTop = snapshot.scrollTop;
+  if (newPhase) showActingSection(root);
   bindDockEvents(root, combat, state);
   playSidebarSlides(root);
   return root;
@@ -622,7 +627,12 @@ export function removeUI() {
   syncNativeCombatTracker(false);
 }
 
+let trackerHidden = false;
+
 export function syncNativeCombatTracker(active) {
+  // Called on every selection and actor change: outside NelTempo combats there is nothing to undo.
+  if (!active && !trackerHidden) return;
+  trackerHidden = active;
   document.body?.classList.toggle("ndi-suppress-native-tracker", active);
 
   const trackerRoots = document.querySelectorAll(

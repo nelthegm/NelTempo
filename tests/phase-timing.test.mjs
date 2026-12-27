@@ -206,8 +206,8 @@ scenario("phase mode disables individual activations and owns phases on every wr
 scenario("side bar: double-click pans, lane colours", () => {
   assert.match(ui, /addEventListener\("dblclick"/);
   assert.match(ui, /panToCombatant\(combat, portrait\.dataset\.combatantId\)/);
-  assert.match(css, /\.ndi-side-section\.is-enemy-section \{\s*--lane: #d2555f;/);
-  assert.match(css, /\.ndi-side-section\.is-rearguard-section \{\s*--lane: #a066e8;/);
+  assert.match(css, /\.ndi-side-section\.is-enemy-section \{\s*--lane: #c9786a;/);
+  assert.match(css, /\.ndi-side-section\.is-rearguard-section \{\s*--lane: #a08dc1;/);
 });
 
 console.log(`NelTempo phase timing / auto-advance tests passed (${count} scenarios).`);

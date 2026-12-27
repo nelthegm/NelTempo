@@ -22,6 +22,7 @@ import {
   removeUI,
   remountDock,
   renderDock,
+  settleSidebar,
   beginNelTempoWithOptionalCountdown,
   syncNativeCombatTracker,
   endCurrentTurnFromKeybinding,
@@ -532,6 +533,11 @@ Hooks.on("createItem", (item, options) => {
   queueMicrotask(renderDock);
 });
 
+Hooks.on("nelchat.panelPlaced", () => settleSidebar());
+// A layout that takes the side bar over also ends the shortening that made room for NelChat.
+Hooks.on("nelsuite.layoutApplied", () => settleSidebar());
+// The player list grows and shrinks in the same column.
+Hooks.on("renderPlayers", () => settleSidebar());
 Hooks.on("createCombat", (combat) => primeCombatEvents(combat));
 Hooks.on("updateCombat", (combat) => trackCombatEvents(combat));
 Hooks.on("updateItem", (item, changes, options) => {

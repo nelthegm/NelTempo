@@ -2053,8 +2053,12 @@ async function delayCombatant(combat, state, payload, requestUser) {
 
   // Delay transfers the same open turn to Rearguard. It deliberately does not
   // claim End, mark acted, or emit/native-process any end-turn boundary.
+  // A turn nobody has claimed yet may be delayed too, like End Turn. If someone else
+  // is acting meanwhile, they stay the active one.
+  const actingId = liveState.activeCombatantId;
+  const stillActing = actingId && String(actingId) !== String(combatant.id) ? actingId : null;
   const delayed = delayActiveTurnToRearguard(
-    withHistory(liveState, `Delay ${combatant.id} to rearguard`),
+    { ...withHistory(liveState, `Delay ${combatant.id} to rearguard`), activeCombatantId: String(combatant.id) },
     combatant.id,
     {
       userId: requestUser.id,
@@ -2100,9 +2104,9 @@ async function delayCombatant(combat, state, payload, requestUser) {
       next.lifecycle.timing = recomputePriorityGate(next.lifecycle.timing, next.lifecycle);
     }
   }
-  next.activeCombatantId = null;
+  next.activeCombatantId = stillActing && next.lifecycle?.roster?.includes(stillActing) ? stillActing : null;
   await persistState(combat, next, "delay-rearguard");
-  await clearNativeTurn(combat);
+  if (!next.activeCombatantId) await clearNativeTurn(combat);
   if (next.lifecycle?.status === LIFECYCLE_STATUS.COMPLETE) {
     await maybeAutoAdvance(combat, next);
   }
@@ -3052,6 +3056,10 @@ export async function handleGMRequest(payload) {
         reason: error?.message ?? "request-failed",
       });
       notify("error", error.message ?? "NelTempo request failed.");
+      // Whoever clicked has to know as well, or their button seems dead.
+      if (payload?.userId && payload.userId !== game.user?.id) {
+        game.socket?.emit?.(SOCKET_NAME, { type: "request-refused", userId: payload.userId, message: error?.message ?? "" });
+      }
     }
   });
 }
@@ -3069,6 +3077,15 @@ export async function requestAction(type, data = {}) {
   }
 
   const combat = getCombat();
+  // Give the requesting player a chance to return to the turn before
+  // dispatch. Authority checks and turn processing still run on the GM.
+  if (type === REQUESTS.END_TURN && combat && game.nelaction?.beforeEndTurn) {
+    const state = getState(combat);
+    const id = data.combatantId ?? state?.activeCombatantId;
+    const ids = [id, ...(state && id ? followersOf(state, id) : [])];
+    const group = ids.map(key => combat.combatants.get(key)).filter(Boolean);
+    if (!await game.nelaction.beforeEndTurn(combat, group)) return { ok: false, reason: "return-to-turn" };
+  }
   const payload = socketPayload(type, { combatId: combat?.id ?? null, ...data });
   if (isPrimaryGM()) return handleGMRequest(payload);
   game.socket.emit(SOCKET_NAME, payload);
@@ -3079,10 +3096,16 @@ export async function dispatchGMRequestForTests(payload) {
   return dispatchGMRequest(payload);
 }
 
-export function socketHandler(payload) {
+export function socketHandler(payload, senderId) {
   if (!payload || typeof payload !== "object") return;
   if (payload.type === "show-initiative-prompt") {
     Hooks.callAll(`${MODULE_ID}.showPrompt`, payload);
+    return;
+  }
+  if (payload.type === "request-refused") {
+    // Only a GM decides on requests; Foundry gives the real sender.
+    if (!game.users?.get?.(senderId)?.isGM) return;
+    if (payload.userId === game.user?.id && typeof payload.message === "string" && payload.message) notify("warn", payload.message);
     return;
   }
   if (isPrimaryGM()) void handleGMRequest(payload);
