@@ -35,12 +35,12 @@ Paste this manifest URL into Forge or Foundry’s module installer:
 https://raw.githubusercontent.com/nelthegm/NelTempo/main/module.json
 ```
 
-This channel currently serves the **0.7.0** build (`v0.7.0-rc1`): the Side Bar layout, Whole Phase timing, auto-advance, player visibility fixes, phase banners and portrait status, the Hazard phase, companions, enemy squads and the round 1 exploration skill. The internal module ID remains `nel-dynamic-initiative`.
+This channel currently serves the **0.7.4** build (`v0.7.4`): the Side Bar layout, Whole Phase timing, auto-advance, player visibility fixes, phase banners and portrait status, the Hazard phase, companions, enemy squads and the round 1 exploration skill. The internal module ID remains `nel-dynamic-initiative`.
 
 Direct ZIP (fallback):
 
 ```
-https://github.com/nelthegm/NelTempo/releases/download/v0.7.0-rc1/dynamic-initiative.zip
+https://github.com/nelthegm/NelTempo/releases/download/v0.7.4/dynamic-initiative.zip
 ```
 ### Manual ZIP install
 

@@ -18,7 +18,7 @@ assert.equal(moduleJson.id, "nel-dynamic-initiative");
 assert.equal(moduleJson.title, "NelTempo");
 assert.equal(
   moduleJson.download,
-  "https://github.com/nelthegm/NelTempo/releases/download/v0.7.0-rc1/dynamic-initiative.zip",
+  "https://github.com/nelthegm/NelTempo/releases/download/v0.7.4/dynamic-initiative.zip",
 );
 
 assert.equal(isGmEntryRequest(REQUESTS.START), true);
